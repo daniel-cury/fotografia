@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X-E1 camera trainer</title>
+<meta name="claude:search" content="An interactive 3D model of a Fujifilm X-E1 camera with the XC 15-45mm lens. Turn every dial and press every button and watch a simulated photo of Avenida Paulista in São Paulo change, with an explanation of each control and menu setting (ISO, aperture, shutter, RAW vs JPEG, film simulations), travel setting recipes, viewfinder troubleshooting and a built-in Claude assistant. A camera simulator and photography lesson.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e8e6e1,#111214);--panel:light-dark(#ffffff,#1a1b1e);--line:light-dark(#d2cfc7,#2b2d32);--ink:light-dark(#151619,#ecebe7);--mute:light-dark(#5a5c61,#a2a4a9);--chip:light-dark(#efede8,#25272b);--red:#d8302b;--redink:light-dark(#b8231f,#ff6a5f);--sel:light-dark(#151619,#ecebe7);--selink:light-dark(#fff,#111214)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0;font-weight:700}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+claude-header{display:flex;align-items:center;gap:10px;height:36px;padding:0 12px;font-size:14px;border-bottom:1px solid var(--line);background:var(--panel)}
+claude-header b{font-family:"Barlow Condensed";font-size:17px;letter-spacing:.02em;white-space:nowrap}
+claude-header span{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#app{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);max-width:1560px;margin:0 auto}
+#stage{position:relative;height:min(84vh,780px);min-height:440px;background:#2a2622 center/cover no-repeat;overflow:hidden}
+#stage::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,12,.15),rgba(10,10,12,.55));pointer-events:none}
+#gl{position:absolute;inset:0;width:100%;height:100%;z-index:1;touch-action:none;display:block}
+#stage .ttl{position:absolute;z-index:2;left:16px;top:14px;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.6);pointer-events:none}
+#stage .ttl h1{font-size:clamp(30px,4vw,46px)}
+#stage .ttl p{margin:4px 0 0;font-size:15px;opacity:.9}
+.views{position:absolute;z-index:2;right:12px;top:12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:60%}
+.views button,.pill{background:rgba(20,20,22,.72);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:999px;padding:8px 14px;min-height:40px;font-size:14px;backdrop-filter:blur(6px)}
+.views button:hover{background:rgba(216,48,43,.85)}
+.hint{position:absolute;z-index:2;left:0;right:0;bottom:10px;text-align:center;color:#fff;font-size:14px;text-shadow:0 1px 6px #000;pointer-events:none;padding:0 12px}
+#tip{position:absolute;z-index:3;pointer-events:none;background:rgba(15,15,17,.92);color:#fff;padding:6px 10px;border-radius:8px;font-size:14px;display:none;max-width:240px;line-height:1.3}
+#tip small{display:block;opacity:.7;font-size:13px}
+#load{position:absolute;z-index:2;inset:0;display:grid;place-items:center;color:#fff;font-size:18px;text-shadow:0 1px 6px #000}
+#side{padding:16px;display:flex;flex-direction:column;gap:14px;background:var(--bg)}
+.look{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:none;padding:8px 14px;min-height:40px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--sel);color:var(--selink)}
+#scrwrap{position:relative;background:#050506;border-radius:14px;padding:10px;box-shadow:inset 0 0 0 1px #2c2d31}
+#scrwrap canvas{display:block;width:100%;height:auto;aspect-ratio:3/2;border-radius:6px;cursor:pointer;transition:filter .2s}
+#scrwrap.evf{padding:18px 24px;background:radial-gradient(circle at 50% 50%,#111 60%,#000 100%);border-radius:40px}
+#scrwrap.evf canvas{border-radius:14px;box-shadow:0 0 30px 8px #000 inset}
+#dark{position:absolute;inset:10px;display:none;place-items:center;text-align:center;color:#d8d8d8;padding:24px;font-size:15px;line-height:1.45}
+#dark b{color:#fff;display:block;font-size:18px;margin-bottom:6px;font-family:"Barlow Condensed"}
+#scrcap{font-size:14px;color:var(--mute);margin:-6px 2px 0}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.row>span{font-size:14px;color:var(--mute);margin-right:2px}
+.chip{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:7px 12px;min-height:40px;font-size:14px;line-height:1.2}
+.chip[aria-pressed=true]{background:var(--sel);color:var(--selink);border-color:var(--sel)}
+.chip.red{background:var(--red);color:#fff;border-color:var(--red);font-weight:600}
+.big{padding:10px 18px;font-size:16px;min-height:44px}
+#strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory;min-height:0}
+#strip button{flex:none;border:2px solid transparent;padding:0;border-radius:6px;overflow:hidden;background:#000;scroll-snap-align:start;position:relative;width:96px;height:64px}
+#strip button[aria-pressed=true]{border-color:var(--red)}
+#strip img{width:100%;height:100%;object-fit:cover;display:block}
+#strip i{position:absolute;right:3px;bottom:2px;font:600 11px Barlow;color:#fff;background:rgba(0,0,0,.6);padding:0 4px;border-radius:3px;font-style:normal}
+#strip:empty::before{content:"Your photos appear here. Press the shutter button.";font-size:14px;color:var(--mute)}
+#info{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+#info h2{font-size:30px}
+#info .where{color:var(--mute);margin:4px 0 10px;font-size:15px}
+#info h3{font-size:19px;margin:14px 0 4px}
+#info p{margin:0 0 6px;max-width:70ch}
+#info .tip{border-left:3px solid var(--red);padding-left:10px;margin-top:10px}
+#info .cur{font-family:"Barlow Condensed";font-size:22px;font-weight:600;margin:6px 0}
+#info .od{background:var(--chip);border-radius:10px;padding:10px 12px;margin-top:10px}
+#info ul{margin:4px 0 6px;padding-left:20px}
+#info .ask{margin-top:12px}
+input[type=range]{width:min(320px,100%);accent-color:var(--red);height:40px}
+section.band{max-width:1560px;margin:0 auto;padding:28px 16px;border-top:1px solid var(--line)}
+section.band>h2{font-size:clamp(30px,3.4vw,44px);margin-bottom:6px}
+section.band>p.lede{color:var(--mute);margin:0 0 16px;max-width:75ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.card h3{font-size:22px}
+.card p{margin:0;color:var(--ink)}
+.card .sym{color:var(--mute);font-size:15px}
+.card .row{margin-top:auto}
+.ctlgroup h3{font-size:20px;margin:6px 0 8px}
+.ctlbtns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.ctlbtns button{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;min-height:44px;text-align:left;font-size:15px;line-height:1.2}
+.ctlbtns button small{display:block;color:var(--mute);font-size:13px}
+.ctlbtns button[aria-pressed=true]{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.tri{display:grid;gap:14px}
+.tri .bar{position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--chip),var(--line))}
+.tri .bar b{position:absolute;top:-6px;width:4px;height:24px;background:var(--red);border-radius:2px;transform:translateX(-2px)}
+.tri .ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);gap:12px}
+.tri .lab{display:flex;justify-content:space-between;font-weight:600;gap:8px}
+.vs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.vs ul{margin:6px 0 0;padding-left:20px}
+#askbtn{position:fixed;right:16px;bottom:16px;z-index:20;background:var(--red);color:#fff;border:0;border-radius:999px;padding:12px 20px;min-height:48px;font-weight:700;font-size:16px;box-shadow:0 6px 24px rgba(0,0,0,.35);display:none;align-items:center;gap:8px}
+#askbtn svg{width:20px;height:20px}
+#chat{position:fixed;right:16px;bottom:76px;z-index:21;width:min(420px,calc(100vw - 32px));height:min(600px,calc(100vh - 110px));background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.4);display:none;flex-direction:column;overflow:hidden}
+#chat.open{display:flex}
+#chat header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
+#chat header h3{font-size:20px}
+#chat header button{border:0;background:none;font-size:24px;min-width:44px;min-height:44px}
+#msgs{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.m{padding:9px 12px;border-radius:12px;max-width:92%;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.m.u{align-self:flex-end;background:var(--sel);color:var(--selink)}
+.m.a{align-self:flex-start;background:var(--chip)}
+#sugg{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 8px}
+#sugg button{font-size:13px;min-height:36px;padding:6px 10px}
+#chatform{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+#chatform textarea{flex:1;resize:none;font:16px Barlow;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);height:46px}
+#chatform button{background:var(--red);color:#fff;border:0;border-radius:10px;padding:0 16px;font-weight:700;min-height:46px}
+footer{max-width:1560px;margin:0 auto;padding:20px 16px 90px;color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+footer a{color:inherit}
+@media(max-width:960px){.hint{display:none}#app{grid-template-columns:minmax(0,1fr)}#stage{height:64vh;min-height:380px}.views{max-width:100%;top:auto;bottom:40px;right:0;left:0;justify-content:center}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<claude-header><b>X-E1 trainer</b><span>Fujifilm X-E1 + XC 15–45mm on Avenida Paulista</span></claude-header>
+
+<main id="app">
+  <section id="stage" aria-label="3D camera">
+    <canvas id="gl"></canvas>
+    <div class="ttl"><h1>Learn your X-E1</h1><p>Every dial and button works. Watch the photo change.</p></div>
+    <div class="views" role="group" aria-label="Camera view">
+      <button data-v="back">Back</button><button data-v="top">Top</button><button data-v="front">Front</button><button data-v="lens">Lens</button><button data-v="three">3/4</button>
+    </div>
+    <div id="load">Loading the 3D camera…</div>
+    <div id="tip"></div>
+    <p class="hint">Drag to turn the camera · click a control to use it · shift-click or right-click turns a dial back · scroll over a dial or ring to turn it · ctrl+scroll zooms</p>
+  </section>
+
+  <section id="side">
+    <div class="look">
+      <div class="seg" role="group" aria-label="Where you look">
+        <button id="lookLCD" aria-pressed="true">Back screen</button><button id="lookEVF" aria-pressed="false">Through the viewfinder</button>
+      </div>
+      <button class="chip red big" id="shootBtn">Take photo</button>
+      <button class="chip" id="halfBtn">Half-press (focus)</button>
+    </div>
+    <div id="scrwrap"><canvas id="screen" width="900" height="600" aria-label="Camera display"></canvas><div id="dark"></div></div>
+    <p id="scrcap"></p>
+    <div class="row" id="scene"><span>Light on Paulista:</span></div>
+    <div class="row" id="scene2"><span>Support:</span><button class="chip" id="tripod" aria-pressed="false">On a tripod</button></div>
+    <div id="strip" role="list" aria-label="Photos taken"></div>
+    <article id="info" aria-live="polite"></article>
+  </section>
+</main>
+
+<section class="band" id="controls">
+  <h2>Every control on your camera</h2>
+  <p class="lede">The same controls as on the 3D model. Pick one to read what it does and change it here, if turning it on the model is fiddly.</p>
+  <div id="ctllist"></div>
+</section>
+
+<section class="band" id="recipes">
+  <h2>Travel recipes</h2>
+  <p class="lede">Settings to start from in common travel situations. Each one sets up the camera and the scene; press the shutter and look at the result.</p>
+  <div class="grid" id="reclist"></div>
+</section>
+
+<section class="band" id="trouble">
+  <h2>Viewfinder black? Screen off?</h2>
+  <p class="lede">The usual reasons a working X-E1 seems broken. “Show me” puts the trainer into that state so you recognise it; “Fix it” shows the cure.</p>
+  <div class="grid" id="trlist"></div>
+</section>
+
+<section class="band" id="guide">
+  <h2>How a photo gets its look</h2>
+  <p class="lede">Brightness comes from three settings that trade against each other. Each bar shows where your camera is set right now.</p>
+  <div class="vs">
+    <div class="card"><h3>The exposure triangle, live</h3><div class="tri" id="tri"></div><p class="sym">One “stop” = double or half the light. Open the aperture one stop and you can use a shutter speed one stop faster, with the same brightness.</p></div>
+    <div class="card"><h3>JPEG or RAW?</h3>
+      <p><b>JPEG (FINE / NORMAL)</b> is a finished photo. The camera has applied the film simulation, white balance, dynamic range, sharpening and noise reduction, then thrown away the rest of the data. Small, ready to share.</p>
+      <p><b>RAW (.RAF)</b> keeps everything the sensor recorded, about 25 MB per shot. Nothing is baked in: change film simulation or white balance later, and pull back a bright sky or dark shadows that a JPEG has already lost. It needs developing first: in the camera (Playback → RAW CONVERSION) or in Lightroom, Capture One or similar.</p>
+      <p><b>For travel: FINE+RAW.</b> Share the JPEG right away and keep the RAW for the shots that matter. A 32 GB card holds roughly 900 FINE+RAW shots.</p></div>
+    <div class="card"><h3>A good starting setup</h3><ul>
+      <li>Shutter dial <b>A</b>, aperture <b>f/8</b> (aperture priority)</li>
+      <li>ISO <b>AUTO</b>, max 3200, minimum shutter speed around 1/60</li>
+      <li>Focus switch <b>S</b>, AF mode <b>AREA</b>, a small focus frame</li>
+      <li>Quality <b>FINE+RAW</b>, film simulation <b>PROVIA</b> or <b>ASTIA</b></li>
+      <li>DR <b>AUTO</b>, white balance <b>AUTO</b> (Daylight at sunset)</li>
+      <li>VIEW MODE <b>EYE SENSOR</b>, framing grid <b>9</b>, display <b>CUSTOM</b> (histogram)</li>
+      <li>Exposure compensation: watch the screen and turn the dial</li></ul></div>
+  </div>
+</section>
+
+<footer>A teaching simulation, not a factory manual: the button layout and menus follow the X-E1 closely but are simplified, and the scene is drawn, not photographed. The XC 15-45mm came out years after the X-E1, so install the latest camera firmware (2.71) and lens firmware and check Fujifilm’s compatibility notes: <a href="https://www.fujifilm-x.com/en-gb/support/download/firmware/cameras/x-e1/">X-E1 firmware</a> · <a href="https://www.fujifilm-x.com/id-id/support/download/firmware/lenses/xc15-45mmf35-56-ois-pz">XC15-45 firmware</a>.</footer>
+
+<button id="askbtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Ask Claude</button>
+<aside id="chat" role="dialog" aria-label="Ask Claude about your camera">
+  <header><h3>Ask Claude about your X-E1</h3><button id="chatclose" aria-label="Close">×</button></header>
+  <div id="msgs"><div class="m a">Hi! Ask me anything about your X-E1 and photography. I can see the trainer’s current settings, so “what happens if I raise ISO?” works.</div></div>
+  <div id="sugg"></div>
+  <form id="chatform"><textarea id="q" placeholder="e.g. My viewfinder is black, how do I fix it?" aria-label="Your question"></textarea><button type="submit">Ask</button></form>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const log2=Math.log2;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ================= camera data ================= */
+const SHUT=['A','4000','2000','1000','500','250','180X','125','60','30','15','8','4','2','1','B','T'];
+const EC=[-2,-5/3,-4/3,-1,-2/3,-1/3,0,1/3,2/3,1,4/3,5/3,2];
+const AP=['A',3.5,4,4.5,5,5.6,6.4,7.1,8,9,10,11,13,14,16,18,20,22];
+const APN=AP.slice(1);
+const ISOS=['AUTO','L 100',200,250,320,400,500,640,800,1000,1250,1600,2000,2500,3200,4000,5000,6400,'H 12800','H 25600'];
+const FOC=[15,18,21,25,30,35,40,45];
+const MF=[0.3,0.5,0.7,1,1.5,2,3,4,6,8,12,20,40,100,Infinity];
+const TSEC=[2,4,8,15,30];
+const DIOP=[-4,-3,-2,-1,0,1,2];
+const TONE=[-2,-1,0,1,2];
+const TIMES={
+  day:{n:'Midday sun',ev:14,G:2.4,k:5600},
+  golden:{n:'Golden hour',ev:12,G:4.5,k:3600},
+  blue:{n:'Blue hour',ev:9,G:6,k:9000},
+  night:{n:'Night',ev:6.5,G:10,k:3300}};
+const FILMS={
+  'PROVIA / STANDARD':{s:1,c:1,t:[1,1,1],ab:'STD'},
+  'Velvia / VIVID':{s:1.45,c:1.13,t:[1.01,.99,1.01],ab:'V'},
+  'ASTIA / SOFT':{s:1.14,c:.92,t:[1.02,1,.99],ab:'S'},
+  'PRO Neg. Hi':{s:.9,c:1.07,t:[1,1,1.02],ab:'NH'},
+  'PRO Neg. Std':{s:.8,c:.88,t:[1,1,1.01],ab:'NS'},
+  'MONOCHROME':{m:[.299,.587,.114],c:1.04,ab:'B'},
+  'MONOCHROME + Ye':{m:[.42,.5,.08],c:1.06,ab:'Ye'},
+  'MONOCHROME + R':{m:[.66,.29,.05],c:1.1,ab:'R'},
+  'MONOCHROME + G':{m:[.3,.62,.08],c:1.04,ab:'G'},
+  'SEPIA':{m:[.299,.587,.114],sep:1,c:1,ab:'SEP'}};
+const WB={'AUTO':0,'CUSTOM':0,'K':0,'DAYLIGHT':5500,'SHADE':7500,'FLUORESCENT 1':6300,'FLUORESCENT 2':4600,'FLUORESCENT 3':4100,'INCANDESCENT':3000,'UNDERWATER':8000};
+const sgn=v=>(v>0?'+':v<0?'−':'±')+Math.abs(v);
+const ecTxt=v=>{if(Math.abs(v)<.01)return '±0';const a=Math.abs(v),w=Math.floor(a+.01),fr=Math.round((a-w)*3);return (v>0?'+':'−')+(w||fr?'':'')+(w?w:'')+(fr?(w?' ':'')+fr+'/3':'')};
+const isoNum=v=>v==='AUTO'?null:typeof v==='number'?v:parseInt(String(v).replace(/\D/g,''));
+const fmtF=v=>v===Infinity?'∞':v>=1?v+' m':Math.round(v*100)+' cm';
+
+/* settings registry: label, options, formatter, what, effect, option descriptions */
+const SET={
+ iso:{l:'ISO (sensitivity)',o:ISOS,f:v=>v==='AUTO'?'AUTO':String(v),
+  w:'How much the sensor signal is amplified. AUTO raises ISO only when light gets low, up to the maximum set in the menu. 200–6400 is the normal range; L (100) and H (12800, 25600) are extended settings that work only with JPEG, not RAW.',
+  x:'Each doubling (200 → 400) brightens the photo one stop, so you can use a faster shutter or a smaller aperture. The price is grain (noise), a little less colour and fine detail. The X-E1 stays clean up to about 1600–3200; 6400 is fine for night memories.'},
+ dr:{l:'Dynamic range',o:['AUTO','100%','200%','400%'],
+  w:'Protects bright areas like sky, clouds and street lamps from turning pure white. DR 200% needs ISO 400 or higher; DR 400% needs ISO 800 or higher. AUTO picks 100% or 200% depending on the scene.',
+  x:'At 200%/400% the camera keeps detail in bright skies and sunsets; the cost is a higher minimum ISO. It shapes the JPEG; a RAW file is the same either way.',
+  od:{'AUTO':'The camera chooses 100% or 200% for each scene.','100%':'Normal. Most contrast; bright skies clip first.','200%':'Saves about one extra stop of highlights. Needs ISO 400+.','400%':'Saves about two extra stops of highlights. Needs ISO 800+. Can look flat.'}},
+ wb:{l:'White balance',o:Object.keys(WB),
+  w:'Tells the camera what colour the light is, so white things look white. Light at sunset is orange, shade is blue, street lamps are yellow.',
+  x:'Wrong white balance gives the whole picture a colour cast. It can also be used creatively: Daylight at sunset keeps the warm glow that AUTO partly removes.',
+  od:{'AUTO':'The camera guesses. A good default. At sunset it removes some of the golden warmth; at night it cools the orange lamps.','CUSTOM':'You measure a white or grey card under the actual light. Perfectly neutral colours.','K':'You set the colour temperature yourself (2500–10000 K). Lower numbers make the photo bluer, higher numbers warmer.','DAYLIGHT':'For direct sun. At golden hour it keeps the warm light as you saw it.','SHADE':'Warms the picture to counter bluish shade. Makes sunsets extra warm.','FLUORESCENT 1':'For daylight-type tube lights.','FLUORESCENT 2':'For warm-white tube lights.','FLUORESCENT 3':'For cool-white tube lights.','INCANDESCENT':'For warm light bulbs. Outdoors in daylight it turns everything blue.','UNDERWATER':'Adds back the red that water absorbs.'}},
+ wbk:{l:'Colour temperature (K)',o:[2500,3000,3500,4000,4500,5000,5500,6000,6500,7000,8000,9000,10000],f:v=>v+' K',
+  w:'Used when white balance is set to K. Tells the camera how warm or cool the light is.',x:'Set it lower than the real light and the picture turns blue; higher and it turns orange.'},
+ nr:{l:'Noise reduction',o:TONE,f:v=>sgn(v)+' '+['LOW','MED-LOW','STD','MED-HIGH','HIGH'][v+2],
+  w:'How strongly the camera smooths grain in JPEGs.',x:'Higher hides grain at high ISO but smears fine detail (hair, leaves) into a painted look. Lower keeps detail with more grain. Many people prefer −1 or −2 on this camera.'},
+ size:{l:'Image size',o:['L 3:2','L 16:9','L 1:1','M 3:2','M 16:9','M 1:1','S 3:2','S 16:9','S 1:1'],
+  w:'Pixel count and shape of the picture. L is 16 megapixels (4896×3264), M is 8 MP, S is 4 MP. 16:9 and 1:1 crop the frame.',
+  x:'Keep L 3:2: you can always crop later, but you can never get pixels back. 1:1 or 16:9 change how you compose (the screen shows the crop).'},
+ q:{l:'Image quality',o:['FINE','NORMAL','FINE+RAW','NORMAL+RAW','RAW'],
+  w:'How each picture is saved: JPEG (FINE or NORMAL compression), RAW, or both.',
+  x:'A JPEG is finished: film simulation, white balance, DR, sharpening and noise reduction are baked in and the rest of the data is gone. A RAW keeps everything, so you can recover a blown sky or wrong colours later, but it is 3–4× bigger and must be developed.',
+  od:{'FINE':'JPEG with light compression, about 6–8 MB at L. The best JPEG.','NORMAL':'JPEG with more compression, about half the size. Fine for the web, slightly less detail.','FINE+RAW':'Saves a FINE JPEG and a RAW (.RAF) of every shot. Best for travel: share the JPEG now, rescue difficult shots from the RAW later.','NORMAL+RAW':'NORMAL JPEG plus RAW. Saves some card space.','RAW':'RAW only, about 25 MB each. Film simulation, WB and DR are not fixed: choose them later in the camera (Playback → RAW CONVERSION) or in software. Needs developing before sharing.'}},
+ film:{l:'Film simulation',o:Object.keys(FILMS),
+  w:'Fujifilm’s colour “looks”, modelled on their classic films. They change colour, contrast and tone of the JPEG.',
+  x:'This is the biggest single change to how your JPEGs look. With RAW you can change it later.',
+  od:{'PROVIA / STANDARD':'Natural colour and contrast. A safe default for everything.','Velvia / VIVID':'Very saturated, high contrast. Superb for landscapes, sunsets, flowers; too strong for skin.','ASTIA / SOFT':'Rich colours with softer contrast. Flattering for people, lovely for travel portraits.','PRO Neg. Hi':'Portrait film: natural skin, a bit more contrast than Std. Good in flat light.','PRO Neg. Std':'Very soft, muted colours and gentle tones. Best in controlled light; can look dull outdoors.','MONOCHROME':'Black and white.','MONOCHROME + Ye':'B&W with a yellow filter: slightly darker blue sky, more contrast.','MONOCHROME + R':'B&W with a red filter: dark, dramatic skies and strong contrast.','MONOCHROME + G':'B&W with a green filter: pleasing skin and foliage tones.','SEPIA':'Warm brown-toned monochrome, an old-photo look.'}},
+ ht:{l:'Highlight tone',o:TONE,f:v=>sgn(v)+' '+['SOFT','MED-SOFT','STD','MED-HARD','HARD'][v+2],
+  w:'Shapes the bright parts of the JPEG.',x:'+ (harder) makes highlights brighter and punchier; − (softer) keeps more detail in light areas like skies and white walls.'},
+ sh:{l:'Shadow tone',o:TONE,f:v=>sgn(v)+' '+['SOFT','MED-SOFT','STD','MED-HARD','HARD'][v+2],
+  w:'Shapes the dark parts of the JPEG.',x:'+ (harder) makes shadows deeper and more dramatic; − (softer) lifts them to show detail.'},
+ col:{l:'Color',o:TONE,f:v=>sgn(v)+' '+['LOW','MED-LOW','STD','MED-HIGH','HIGH'][v+2],
+  w:'Colour saturation of the JPEG.',x:'+ makes colours stronger, − more muted. It adds to whatever the film simulation does.'},
+ shp:{l:'Sharpness',o:TONE,f:v=>sgn(v)+' '+['SOFT','MED-SOFT','STD','MED-HARD','HARD'][v+2],
+  w:'How much edge sharpening the camera adds to JPEGs.',x:'+ looks crisper but can create halos; − is gentler and better if you will edit later. It cannot fix an out-of-focus or shaky photo.'},
+ timer:{l:'Self-timer',o:['OFF','2 SEC','10 SEC'],
+  w:'Delays the shot after you press the button.',x:'2 SEC on a tripod or wall stops your finger shaking the camera in long exposures. 10 SEC gives you time to get into the picture.'},
+ afmode:{l:'AF mode',o:['AREA','MULTI'],
+  w:'AREA: you choose one of 49 focus points with the AF button. MULTI: the camera chooses, usually the nearest thing near the centre.',
+  x:'AREA puts you in control of what is sharp. MULTI is quick but may focus on the wrong thing.'},
+ flash:{l:'Flash mode',o:['AUTO','FORCED','SUPPRESSED','SLOW SYNC'],
+  w:'What the flash does when it is popped up.',
+  x:'The built-in flash is small: roughly 1–3 m of reach depending on aperture and ISO. It lights a nearby face, never a whole street.',
+  od:{'AUTO':'Fires when the camera thinks it is dark or the subject is backlit.','FORCED':'Fires every time. Use as fill flash for faces in harsh sun or backlight.','SUPPRESSED':'Never fires, even when popped up. Museums, concerts, and when the flash would only light the air.','SLOW SYNC':'Flash plus a slow shutter: lights the person and keeps the night background bright. Hold still.'}},
+ drive:{l:'Drive mode',o:['S','CH 6fps','CL 3fps','AE BKT','ISO BKT','FILM SIM BKT','DR BKT','PANORAMA','MULTI EXP','MOVIE'],f:v=>({S:'SINGLE',PANORAMA:'MOTION PANORAMA','MULTI EXP':'MULTIPLE EXPOSURE'})[v]||v,
+  w:'What happens when you press the shutter: one photo, a burst, a set of variations, a panorama, a double exposure or a movie.',x:'Bursts help with moving subjects; bracketing gives you safety copies at different settings.',
+  od:{'S':'One photo per press.','CH 6fps':'Continuous high: about 6 frames per second while you hold the button.','CL 3fps':'Continuous low: about 3 frames per second.','AE BKT':'Three shots: darker, normal, brighter. Pick the best later.','ISO BKT':'One shot saved at three ISO-brightness levels.','FILM SIM BKT':'One shot saved in three film simulations.','DR BKT':'One shot saved at DR 100%, 200% and 400%.','PANORAMA':'Sweep the camera sideways to stitch a wide view (simulated here as a wide crop).','MULTI EXP':'Combines two shots into one image. Here it blends with your previous photo.','MOVIE':'Full HD video. The shutter button starts and stops recording.'}},
+ meter:{l:'Metering',o:['MULTI','SPOT','AVERAGE'],
+  w:'How the camera measures light to choose the exposure.',x:'Decides what comes out correctly bright. With a bright sky behind someone, MULTI or AVERAGE can leave the person dark; SPOT on the face fixes it.',
+  od:{'MULTI':'Analyses the whole scene. The best default.','SPOT':'Measures a tiny area: in this trainer, under the focus frame. Exact, but you must aim it at a mid-tone.','AVERAGE':'Averages the whole frame. Predictable, but bright skies make it underexpose and dark night scenes make it overexpose.'}},
+ is:{l:'IS mode (stabiliser)',o:['CONTINUOUS','SHOOTING ONLY','OFF'],
+  w:'Controls the optical image stabiliser (OIS) in your XC 15-45.',x:'Stabilisation lets you hand-hold about 2–3 stops slower shutter speeds without shake. It does not freeze moving people. Turn it OFF on a tripod.',
+  od:{'CONTINUOUS':'Always on, also steadies the live view.','SHOOTING ONLY':'Only when you half-press. Saves a little battery.','OFF':'For tripods.'}},
+ prevM:{l:'Preview exp. in manual mode',o:[true,false],f:v=>v?'ON':'OFF',
+  w:'In M mode, should the screen show how bright the photo will really be?',x:'ON: what you see is what you get. OFF: the screen always looks normally bright, even if the photo will be black. If photos in M come out much darker than the screen, check this. If the viewfinder looks black in M, your exposure is far too dark.'},
+ grid:{l:'Framing guideline',o:['OFF','GRID 9','GRID 24','HD FRAMING'],
+  w:'Lines on the screen to help composition.',x:'Nothing changes in the photo. GRID 9 helps with straight horizons and the rule of thirds.'},
+ disp:{l:'Display (DISP)',o:['STANDARD','CUSTOM','INFO OFF'],
+  w:'How much information the screen shows while shooting.',x:'CUSTOM adds a histogram: the best way to judge exposure, because screen brightness can fool you.'},
+ fn:{l:'Fn button',o:['iso','dr','wb','film','q','meter','afmode','dof'],f:v=>v==='dof'?'DEPTH-OF-FIELD PREVIEW':SET[v].l.toUpperCase(),
+  w:'Chooses what the Fn button on top does.',x:'Put the setting you change most on it. ISO is a popular choice.'},
+ isoMax:{l:'Auto ISO maximum',o:[800,1600,3200,6400],f:v=>'ISO '+v,
+  w:'How high ISO AUTO may go before the camera slows the shutter instead.',x:'Higher means less blur in the dark but more grain.'},
+ bri:{l:'EVF/LCD brightness',o:TONE,f:sgn,
+  w:'Brightness of the viewfinder and back screen.',x:'Changes only the display, never the photo. A screen set too bright makes you underexpose: photos look darker on the computer. Trust the histogram.'},
+ apo:{l:'Auto power off',o:['2 MIN','5 MIN','OFF'],
+  w:'Turns the camera off after a period without use to save battery.',x:'If both screens are black but the switch is ON, the camera fell asleep. Half-press the shutter to wake it.'},
+ macro:{l:'Macro',o:[false,true],f:v=>v?'ON':'OFF',w:'Close-focus mode.',x:'Lets the autofocus work at very close distances; distant subjects may then fail to focus.'},
+ view:{l:'View mode',o:['EYE','EVF','LCD'],f:v=>({EYE:'EYE SENSOR',EVF:'EVF ONLY',LCD:'LCD ONLY'})[v],w:'Where the picture is shown.',x:''}
+};
+const fmt=(k,v)=>SET[k]&&SET[k].f?SET[k].f(v):String(v);
+const MENU=['size','q','dr','film','wb','wbk','col','shp','ht','sh','nr','isoMax','timer','afmode','is','flash','prevM','grid','disp','fn','bri','apo'];
+const MENU_SPLIT=16;
+const QI=['iso','dr','wb','nr','size','q','film','ht','sh','col','shp','timer','afmode','flash','meter','bri'];
+
+/* physical controls */
+const CTL={
+ power:{n:'ON/OFF switch',at:'Top · the lever around the shutter button',k:'sw',
+  w:'Turns the camera on and off. Your XC 15-45 is a power-zoom lens with a motor, so it extends when the camera turns on and retracts when it turns off.',
+  x:'Nothing in the picture. The zoom only works when the camera is on.',
+  t:'Switch off before changing the lens or memory card. The NP-W126 battery lasts roughly 350 shots: carry a spare on trips.'},
+ shutter:{n:'Shutter button',at:'Top · right, inside the ON/OFF lever',k:'btn',
+  w:'Press halfway to focus and measure the light: the focus frame turns green and the camera beeps. Press all the way to take the photo. A half-press also leaves menus and playback and wakes a sleeping camera.',
+  x:'The photo is taken with every setting shown on the screen.',
+  t:'Half-press on your subject, keep holding, recompose, then press fully. Squeeze gently so you do not jerk the camera.'},
+ fn:{n:'Fn (function) button',at:'Top · behind the shutter button',k:'btn',
+  w:'A shortcut you can assign in the menu (Fn BUTTON). In this trainer it starts as ISO.',x:'Depends on what you put on it.',t:'Put the setting you touch most on Fn. ISO is a good choice when ISO AUTO is off.'},
+ shut:{n:'Shutter speed dial',at:'Top · large dial left of the shutter button',k:'dial',v:()=>SHUT,key:'shut',
+  w:'How long the shutter stays open. 4000 means 1/4000 s, 60 means 1/60 s, 1 means one full second. A lets the camera choose (aperture priority, or program if the aperture is also A). 180X is the fastest speed that works with the flash. B (bulb) stays open while you hold the button (2 s here); T (time) lets you choose 2–30 s with the command dial.',
+  x:'Fast speeds (1/500 and faster) freeze movement. Slow speeds blur moving cars and people, and turn lights into trails at night. Every step doubles or halves the light. Slower than about 1/(1.5 × focal length), e.g. 1/60 s at 45 mm, and your hands shake the whole picture; the lens stabiliser buys about 2–3 stops.',
+  t:'Walking around: 1/250. Freezing a bus: 1/1000. Night light trails on a tripod: T at 8 s.'},
+ ec:{n:'Exposure compensation dial',at:'Top · right edge, sticking out over the back',k:'dial',v:()=>EC,key:'ec',
+  w:'Makes the picture brighter (+) or darker (−) than the camera would choose, in 1/3-stop clicks up to ±2 stops. Works in P, A and S modes. In full manual (M) it does nothing.',
+  x:'+1 doubles the light, −1 halves it. Bright scenes (white buildings, sand, sky) fool the meter into going too dark: use +. Night scenes and sunsets often look better at −1/3 to −1 so the lights do not burn out.',
+  t:'The screen shows the result before you shoot. If the sky is pure white, turn it down.'},
+ cmd:{n:'Command dial (aperture)',at:'Back · the ribbed wheel under your thumb, right of VIEW MODE',k:'dial',v:()=>st.shut==='T'?TSEC:AP,key:'ap',
+  w:'Your XC 15-45 has no aperture ring, so the camera sets the aperture (the f-number) electronically. In this trainer you turn this dial; A means the camera picks the aperture. It also changes values in the Q menu, moves through photos in playback, resizes the focus frame, and sets the time in T mode.',
+  x:'Small f-number (f/3.5) = wide opening = more light and a blurrier background. Large f-number (f/8–f/11) = more of the scene sharp from front to back: streets and landscapes. Beyond f/16 everything softens a little (diffraction). This lens opens to f/3.5 at 15 mm but only f/5.6 at 45 mm.',
+  t:'Daylight travel default: A mode, f/8. Portrait: zoom to 45 mm, get close, use the widest aperture. Check your manual if your firmware maps aperture to another control.'},
+ view:{n:'VIEW MODE button',at:'Back · top, right of the ⚡ flash button',k:'btn',
+  w:'Chooses where the picture appears. EYE SENSOR (automatic: the viewfinder turns on when your eye is close and the back screen turns off), EVF ONLY (always the viewfinder), LCD ONLY (always the back screen; the viewfinder stays black). Each press moves to the next mode.',
+  x:'Nothing in the photo. If your viewfinder seems dead, this is the most likely cause: it is set to LCD ONLY. Press until EYE SENSOR appears.',
+  t:'In bright sun the viewfinder is much easier to see than the back screen, and the camera is steadier against your face.'},
+ diop:{n:'Diopter adjustment',at:'Back · tiny wheel on the left side of the viewfinder eyepiece',k:'dial',v:()=>DIOP,key:'diop',
+  w:'Focuses the viewfinder for your eyes (−4 to +2). It changes nothing in the photo, only how sharp the viewfinder looks to you.',
+  x:'If the viewfinder is blurry but your photos are sharp, this wheel was bumped. Look at the text in the viewfinder and turn until it is crisp.',t:'In this trainer the right setting for your eye is 0.'},
+ ael:{n:'AE-L/AF-L button',at:'Back · on the raised thumb rest, top right',k:'btn',
+  w:'Locks the exposure and focus so they stay fixed while you recompose. Press again to release.',
+  x:'Meter and focus on the thing that matters, lock, then frame the shot however you like.',t:'Classic use: spot meter on a face against a bright sky, lock, recompose.'},
+ play:{n:'Playback button ▶',at:'Back · left of the screen, top button',k:'btn',
+  w:'Shows the photos you took. ◀ ▶ or the command dial move between them; AF (trash icon) erases the one shown; DRIVE and AE zoom in and out. Half-press the shutter to go back to shooting.',x:'Nothing in the photo.',t:'Zoom in on a photo on the real camera to check it is sharp before you leave a place.'},
+ q:{n:'Q (quick menu) button',at:'Back · on the thumb rest, below AE-L/AF-L',k:'btn',
+  w:'Opens a grid of the 16 settings you change most: ISO, dynamic range, white balance, noise reduction, image size and quality, film simulation, highlight and shadow tone, colour, sharpness, self-timer, AF mode, flash, metering and screen brightness. Move with the selector, change with the command dial, press Q or OK to close.',
+  x:'The fastest way to change how your photos look.',t:'Click a tile on the screen here to cycle its value.'},
+ ae:{n:'AE button (metering)',at:'Back · left of the screen, third button',k:'btn',
+  w:'Chooses how the camera measures light: MULTI (whole scene, the best default), SPOT (a small area; here the focus frame) or AVERAGE (whole frame equally).',
+  x:'With a bright sky behind a person, MULTI and AVERAGE make the person too dark; SPOT on their face exposes them correctly, though the sky may turn white.',t:'Try golden hour: switch between MULTI and SPOT with the focus frame on the person.'},
+ af:{n:'AF button (focus area / delete)',at:'Back · left of the screen, bottom button',k:'btn',
+  w:'Choose where the camera focuses: move the frame over 49 positions with the selector, change its size with the command dial, confirm with MENU/OK. In playback it deletes the photo shown (the trash icon printed next to it).',
+  x:'Whatever sits under the frame is sharp. With a wide aperture and a long focal length, things at other distances blur.',t:'Put the frame on the person, then on the buildings, and compare the photos.'},
+ up:{n:'Selector ▲ (up / MACRO)',at:'Back · four-way pad around MENU/OK',k:'btn',w:'In menus, lists and focus-point selection: moves up. While shooting: MACRO on/off, which lets the autofocus work at very close distances.',x:'Leave MACRO off for normal subjects. In macro mode the camera searches only close distances and may fail to focus on anything far away.',t:'The four arrows do different jobs depending on what is on the screen.'},
+ down:{n:'Selector ▼ (down)',at:'Back · four-way pad',k:'btn',w:'Moves down in menus, the Q menu, lists and focus-point selection.',x:'—',t:''},
+ left:{n:'Selector ◀ (left)',at:'Back · four-way pad',k:'btn',w:'In menus: back. Moves left in the Q menu, lists and focus-point selection.',x:'—',t:''},
+ right:{n:'Selector ▶ (right / flash)',at:'Back · four-way pad',k:'btn',w:'In menus: enter or confirm. While shooting: opens the flash mode list (AUTO, FORCED, SUPPRESSED, SLOW SYNC).',x:'The flash must be popped up to fire.',t:''},
+ ok:{n:'MENU/OK button',at:'Back · centre of the four-way pad',k:'btn',w:'Opens the shooting and set-up menus. In menus and lists it confirms the highlighted choice.',x:'Nothing directly; the settings inside change everything.',t:'Use ▲▼ to move, ▶ or OK to open an item, DISP/BACK to go back.'},
+ disp:{n:'DISP/BACK button',at:'Back · below the four-way pad',k:'btn',w:'While shooting: how much information is on screen (STANDARD, CUSTOM with histogram, INFO OFF). In menus: back one step without saving.',x:'Nothing in the photo.',t:'CUSTOM shows a histogram, the honest way to judge brightness.'},
+ drive:{n:'DRIVE button',at:'Back · left of the screen, second button',k:'btn',w:'While shooting: opens the drive modes: single, continuous 6 or 3 fps, bracketing (exposure, ISO, film simulation, dynamic range), motion panorama, multiple exposure and movie. In playback: zooms in (the ⊕ printed next to it).',x:'Bursts and brackets give you more chances to get the shot.',t:''},
+ fsw:{n:'Focus mode selector (S / C / M)',at:'Front · small switch beside the lens',k:'dial',v:()=>['S','C','M'],key:'fmode',
+  w:'S (single AF): focuses once when you half-press, then holds. C (continuous AF): keeps refocusing while you half-press, for moving subjects. M (manual): you focus with the focus ring on the lens.',
+  x:'Wrong mode, wrong thing sharp. In M with the ring at the wrong distance the whole photo is soft, even if everything else is perfect.',t:'Leave it on S for 90% of travel photos.'},
+ zoom:{n:'Zoom ring (power zoom)',at:'Lens · the wide ribbed ring',k:'dial',v:()=>FOC,key:'f',
+  w:'Turning the ring drives a motor that zooms from 15 mm (wide) to 45 mm (telephoto). On this APS-C camera that looks like 23–69 mm in full-frame terms. The camera must be on.',
+  x:'15 mm fits whole streets, buildings and rooms and exaggerates perspective. 45 mm frames a face or a detail, compresses distance and blurs the background more. Zooming in also magnifies camera shake.',
+  t:'For people, zoom to 45 mm and step back rather than standing close at 15 mm, which stretches faces.'},
+ focus:{n:'Focus ring',at:'Lens · the narrow ring at the front',k:'dial',v:()=>MF,key:'mf',
+  w:'Sets focus by hand from 30 cm to infinity. It only works with the focus selector on M. The screen shows the distance; firmware 2.0 or later adds focus peaking to help.',
+  x:'The distance you set is sharp; nearer and farther things blur, more so at wide apertures and at 45 mm.',t:'Landscapes and night skylines: ∞. A person 6 m away: 6 m.'},
+ flashbtn:{n:'Flash pop-up button ⚡',at:'Back · top, between the viewfinder and VIEW MODE',k:'sw',
+  w:'Pops up the small built-in flash. It fires only when raised and the flash mode is not SUPPRESSED.',
+  x:'The built-in flash reaches only about 1–3 m depending on aperture and ISO. It fills shadows on a nearby face but cannot light a street. With flash the shutter is limited to 1/180 s or slower.',t:'At 6 m (the person in this scene) it barely helps. Try ISO 1600 and the widest aperture to see its reach grow.'}
+};
+const GROUPS=[['Top plate',['power','shutter','fn','shut','ec','flashbtn']],['Back',['view','diop','ael','cmd','play','q','ae','af','up','down','left','right','ok','disp','drive']],['Front and lens',['fsw','zoom','focus']]];
+
+/* ================= state ================= */
+const DEF={power:true,view:'EYE',look:'LCD',block:false,diop:0,shut:'A',ec:0,ap:8,f:21,iso:'AUTO',fmode:'S',mf:6,afx:4,afy:5,afsize:2,afmode:'AREA',macro:false,
+ flashUp:false,flash:'AUTO',drive:'S',film:'PROVIA / STANDARD',wb:'AUTO',wbk:5500,q:'FINE+RAW',size:'L 3:2',dr:'AUTO',ht:0,sh:0,col:0,shp:0,nr:0,
+ meter:'MULTI',ael:false,is:'CONTINUOUS',prevM:true,disp:'STANDARD',grid:'OFF',fn:'iso',isoMax:3200,timer:'OFF',tsec:8,bri:0,apo:'2 MIN',time:'golden',tripod:false};
+let st=Object.assign({},DEF);
+try{const s=JSON.parse(localStorage.getItem('xe1-trainer')||'null');if(s)for(const k in DEF)if(k in s&&s[k]!==null)st[k]=s[k];if(st.mf===null)st.mf=Infinity;}catch(e){}
+function validate(){const chk={shut:SHUT,ec:EC,ap:AP,f:FOC,mf:MF,diop:DIOP,tsec:TSEC,fmode:['S','C','M'],view:['EYE','EVF','LCD'],look:['LCD','EVF'],time:Object.keys(TIMES)};for(const k in SET)if(k in DEF&&SET[k].o)chk[k]=SET[k].o;for(const k in chk)if(!chk[k].includes(st[k]))st[k]=DEF[k];for(const k of['afx','afy'])st[k]=clamp(st[k]|0,0,6);st.afsize=clamp(st.afsize|0,0,4)}
+validate();
+const ui={mode:'shoot',mi:0,msub:-1,qi:0,list:null,pi:0,toast:'',toastUntil:0,reviewUntil:0,count:0,black:false,shots:[],tau:0,afFail:false,asleep:false,focusD:6,multi:null,aelEV:null,cur:{t:'welcome'},lastEx:null};
+function save(){try{const o={...st};if(o.mf===Infinity)o.mf=null;localStorage.setItem('xe1-trainer',JSON.stringify(o))}catch(e){}}
+
+/* ================= scene ================= */
+const W=900,H=600,VW=1500,VH=1000,FPX=VW*15/23.5,CY=VH*.56,CAMH=1.6;
+const mkc=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const pr=(X,Y,Z)=>[VW/2+X*FPX/Z,CY-(Y-CAMH)*FPX/Z];
+function rng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s^=s>>>17;s^=s<<5;return (s>>>0)/4294967296}}
+const pick=(r,a)=>a[Math.floor(r()*a.length)];
+const TM={
+ day:{lit:[1,1,1],sh:[.8,.82,.88],fr:[.9,.9,.95],haze:[196,212,228],per:[1,1,1]},
+ golden:{lit:[1.22,.97,.72],sh:[.5,.5,.64],fr:[.42,.42,.55],haze:[236,184,138],per:[.6,.57,.66]},
+ blue:{lit:[.3,.34,.54],sh:[.26,.3,.5],fr:[.24,.28,.46],haze:[58,80,132],per:[.36,.38,.56]},
+ night:{lit:[.14,.13,.17],sh:[.12,.12,.16],fr:[.1,.1,.14],haze:[28,30,46],per:[.42,.36,.3]}};
+const rgbs=a=>`rgb(${a[0]|0},${a[1]|0},${a[2]|0})`;
+function shade(base,m,z,time){let c=[base[0]*m[0],base[1]*m[1],base[2]*m[2]];if(z){const h=TM[time].haze,k=clamp(z/1500,0,.62);c=c.map((v,i)=>v*(1-k)+h[i]*k)}return rgbs(c.map(v=>clamp(v,0,255)))}
+function painter(c,g){
+ const gc=(e,fl,d)=>`rgb(${Math.round(clamp(e,0,1)*255)},${Math.round(clamp(fl,0,1)*255)},${d===Infinity?0:d==='g'?255:Math.min(254,Math.round(2550/(10+d)))})`;
+ const path=(x,p)=>{x.beginPath();x.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)x.lineTo(p[i][0],p[i][1]);x.closePath()};
+ return{c,g,
+  poly(p,col,e=0,fl=0,d=1e4){path(c,p);c.fillStyle=col;c.fill();path(g,p);g.fillStyle=gc(e,fl,d);g.fill()},
+  rect(x,y,w,h,col,e=0,fl=0,d=1e4){c.fillStyle=col;c.fillRect(x,y,w,h);g.fillStyle=gc(e,fl,d);g.fillRect(x,y,w,h)},
+  circ(x,y,r,col,e=0,fl=0,d=1e4){c.beginPath();c.arc(x,y,Math.max(.1,r),0,7);c.fillStyle=col;c.fill();g.beginPath();g.arc(x,y,Math.max(.1,r),0,7);g.fillStyle=gc(e,fl,d);g.fill()},
+  ell(x,y,rx,ry,col,e=0,fl=0,d=1e4){c.beginPath();c.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,7);c.fillStyle=col;c.fill();g.beginPath();g.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,7);g.fillStyle=gc(e,fl,d);g.fill()},
+  halo(x,y,r,rgb,a,e){ if(r<.5)return;
+   c.save();c.globalCompositeOperation='lighter';let gr=c.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(${rgb},${a})`);gr.addColorStop(1,`rgba(${rgb},0)`);c.fillStyle=gr;c.fillRect(x-r,y-r,2*r,2*r);c.restore();
+   g.save();g.globalCompositeOperation='lighter';gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(${Math.round(255*e)},0,0,1)`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,2*r,2*r);g.restore()}
+ }}
+const quad=(X,y1,y2,z1,z2)=>[pr(X,y1,z1),pr(X,y2,z1),pr(X,y2,z2),pr(X,y1,z2)];
+const fquad=(x1,x2,y1,y2,z)=>[pr(x1,y1,z),pr(x1,y2,z),pr(x2,y2,z),pr(x2,y1,z)];
+
+const BLD=(()=>{const r=rng(11),o=[],bases=[[178,172,160],[120,130,138],[205,198,182],[92,104,112],[150,150,146],[190,180,165],[72,84,98],[160,150,135]];
+ for(const side of[-1,1]){let z=15;while(z<950){const len=12+r()*26;
+  if(side<0&&z<96&&z+len>40){if(z<40){o.push({side,z1:z,z2:39,h:30+r()*30,base:pick(r,bases),glass:r()<.4,seed:(r()*1e9)|0})}z=97;continue}
+  o.push({side,z1:z,z2:z+len,h:(z>500?32:24)+r()*70+(r()<.15?55:0),base:pick(r,bases),glass:r()<.4,seed:(r()*1e9)|0});z+=len+(r()<.3?5:.6)}}
+ const t1=o.find(b=>b.side>0&&b.z1>130&&b.z1<230);if(t1){t1.tower=1;t1.h=Math.max(t1.h,95)}
+ const t2=o.find(b=>b.side<0&&b.z1>280&&b.z1<420);if(t2){t2.tower=1;t2.h=Math.max(t2.h,85)}
+ return o.sort((a,b)=>b.z1-a.z1)})();
+const TREES=(()=>{const r=rng(3),o=[];for(const side of[-1,1])for(let z=13;z<320;z+=10+r()*5){if(side<0&&z>44&&z<92&&r()<.6)continue;o.push({X:side*(13.6+r()*.6),z,s:.8+r()*.45,ipe:r()<.13?(r()<.5?[226,92,150]:[240,196,30]):null,seed:(r()*1e9)|0})}return o})();
+const PEDS=(()=>{const r=rng(9),o=[];for(let i=0;i<26;i++){const side=r()<.5?-1:1;o.push({X:side*(12.8+r()*4.2),z:13+r()*85,c:pick(r,[[40,40,48],[180,40,40],[230,230,225],[50,90,150],[90,120,70],[200,150,40],[120,70,110]]),h:1.55+r()*.3})}
+ for(let i=0;i<8;i++)o.push({X:-24-r()*24,z:50+r()*34,c:pick(r,[[40,40,48],[200,60,60],[230,230,225],[60,90,160]]),h:1.6+r()*.2});return o})();
+const CARS=(()=>{const r=rng(5),o=[],lanes=[[-4.3,-1],[-7.7,-1],[-10.6,-1],[4.3,1],[7.7,1],[10.6,1]];
+ for(let i=0;i<22;i++){const [X,dir]=lanes[i%6],bus=X===10.6&&r()<.7;o.push({X:X+(r()-.5)*.4,dir,z0:r()*250,v:bus?8:9+r()*7,bus,col:pick(r,[[205,205,210],[30,32,36],[165,22,26],[235,235,235],[40,72,140],[120,120,126],[240,196,30],[90,30,30]])})}return o})();
+const carZ=(c,tau)=>{let z=(c.z0+c.dir*c.v*tau)%250;if(z<0)z+=250;return z+11};
+
+function drawSky(P,time){const c=P.c;let g=c.createLinearGradient(0,0,0,CY);
+ const S={day:['#4f8fd8','#9cc4ec','#d6e8f4'],golden:['#33507f','#d99a6a','#ffd59c'],blue:['#0c1a44','#23407e','#5a7bb5'],night:['#05070f','#0d1226','#2a2a3c']}[time];
+ g.addColorStop(0,S[0]);g.addColorStop(.6,S[1]);g.addColorStop(1,S[2]);c.fillStyle=g;c.fillRect(-10,-10,VW+20,CY+30);
+ const e={day:.25,golden:.75,blue:.4,night:.1}[time];P.g.fillStyle=`rgb(${Math.round(e*255)},0,0)`;P.g.fillRect(-10,-10,VW+20,CY+30);
+ const r=rng(21);
+ if(time!=='night')for(let i=0;i<9;i++){const x=r()*VW,y=40+r()*CY*.55,w=120+r()*260,cc={day:'rgba(255,255,255,.75)',golden:'rgba(255,190,150,.8)',blue:'rgba(120,120,170,.5)'}[time];
+  c.fillStyle=cc;c.beginPath();c.ellipse(x,y,w,w*.16,0,0,7);c.fill();c.beginPath();c.ellipse(x+w*.3,y-w*.07,w*.55,w*.14,0,0,7);c.fill()}
+ if(time==='golden'){P.halo(VW*.5,CY-30,420,'255,170,90',.55,.7);P.circ(VW*.5,CY-30,24,'#fff6dc',1,0,Infinity);P.halo(VW*.5,CY-30,90,'255,240,210',.9,1)}
+ if(time==='night'){P.halo(VW*.5,CY,700,'255,140,60',.18,.15);P.circ(VW*.78,120,14,'#f4f1e6',1,0,Infinity)}
+ if(time==='blue'){P.halo(VW*.5,CY,600,'255,150,110',.18,.2)}
+ if(time==='day'){P.halo(VW*.85,-40,320,'255,255,240',.5,.6)}}
+
+function drawGround(P,time){
+ const C={day:{side:[176,172,164],road:[92,94,98],bike:[180,52,44],line:[235,235,230]},golden:{side:[170,140,112],road:[78,72,72],bike:[170,60,40],line:[240,220,190]},blue:{side:[66,72,98],road:[36,40,56],bike:[90,40,50],line:[150,160,190]},night:{side:[46,42,44],road:[26,26,30],bike:[70,28,26],line:[120,116,110]}}[time];
+ P.rect(-10,CY-1,VW+20,VH-CY+20,rgbs(C.side),0,0,'g');
+ const Z1=2.2,Z2=3000;
+ P.poly([pr(-12,0,Z1),pr(12,0,Z1),pr(12,0,Z2),pr(-12,0,Z2)],rgbs(C.road),0,0,'g');
+ P.poly([pr(-1.3,0,Z1),pr(1.3,0,Z1),pr(1.3,0,Z2),pr(-1.3,0,Z2)],rgbs(C.bike),0,0,'g');
+ for(const X of[-1.3,1.15])P.poly([pr(X,0,Z1),pr(X+.15,0,Z1),pr(X+.15,0,Z2),pr(X,0,Z2)],rgbs(C.line),0,0,'g');
+ for(const X of[-12.2,11.9])P.poly([pr(X,0,Z1),pr(X+.3,0,Z1),pr(X+.3,0,Z2),pr(X,0,Z2)],rgbs(C.side.map(v=>v*1.1)),0,0,'g');
+ for(const X of[-8.4,-4.9,4.8,8.3])for(let z=12;z<600;z+=9)P.poly([pr(X,0,z),pr(X+.15,0,z),pr(X+.15,0,z+3),pr(X,0,z+3)],rgbs(C.line),0,0,'g');
+ for(let X=-12;X<12;X+=1.1){if(X>-1.6&&X<1.4)continue;P.poly([pr(X,0,7),pr(X+.55,0,7),pr(X+.55,0,10),pr(X,0,10)],rgbs(C.line),0,0,'g')}
+ if(time==='night'||time==='blue'){for(const X of[-12.6,12.6])for(let z=20;z<300;z+=30){const a=pr(X*.7,0,z);P.halo(a[0],a[1],FPX*4/z,'255,170,90',time==='night'?.25:.12,.12)}}}
+
+function winGrid(P,b,X,time,z1,z2,h,front){
+ const r=rng(b.seed),lp={day:0,golden:.05,blue:.32,night:.48}[time],far=z1>330;
+ const glassC=time==='day'?[90,120,145]:time==='golden'?(b.side>0?[250,190,130]:[70,72,90]):time==='blue'?[30,40,70]:[16,18,26];
+ const ge=time==='golden'&&b.side>0?.25:time==='day'?.08:0;
+ const lit=time==='night'?'rgb(255,212,150)':'rgb(255,206,150)',le=time==='night'?.6:.45;
+ if(far||b.glass){for(let y=3;y<h-1.5;y+=3.6){const on=r()<lp;P.poly(quad(X,y+.5,y+2.9,z1+.4,z2-.4),on?lit:rgbs(glassC),on?le:ge,0,z1)}return}
+ for(let y=3;y<h-1.5;y+=3.6)for(let z=z1+1;z<z2-1.8;z+=3.1){const on=r()<lp;P.poly(quad(X,y,y+2.1,z,z+1.7),on?lit:rgbs(glassC),on?le:ge,0,z)}}
+function drawBuilding(P,b,time){
+ const X=b.side*18,Xb=b.side*48,pal=TM[time],lit=time==='golden'?b.side>0:true,m=lit?pal.lit:pal.sh;
+ P.poly(fquad(X,Xb,0,b.h,b.z1),shade(b.base,pal.fr,b.z1,time),0,0,b.z1);
+ if(b.z1<400){const r=rng(b.seed+1),lp={day:0,golden:.05,blue:.3,night:.45}[time];for(let y=3;y<b.h-2;y+=3.6)for(let x=1;x<29;x+=3.2){const on=r()<lp;const xx=X+b.side*x;P.poly(fquad(xx,xx+b.side*1.8,y,y+2.1,b.z1),on?'rgb(255,210,150)':shade([60,70,85],pal.fr,b.z1,time),on?(time==='night'?.6:.45):0,0,b.z1)}}
+ P.poly(quad(X,0,b.h,b.z1,b.z2),shade(b.base,m,(b.z1+b.z2)/2,time),0,0,(b.z1+b.z2)/2);
+ winGrid(P,b,X+b.side*-.02,time,b.z1,b.z2,b.h);
+ P.poly(quad(X,b.h,b.h+.6,b.z1,b.z2),shade(b.base.map(v=>v*.8),m,b.z1,time),0,0,b.z1);
+ if(b.tower){const zc=(b.z1+b.z2)/2,Xc=b.side*30,h0=b.h,hT=62,segs=7;
+  for(let i=0;i<segs;i++){const y1=h0+i*hT/segs,y2=h0+(i+1)*hT/segs,w1=4.5*(1-i/segs)+.5,w2=4.5*(1-(i+1)/segs)+.5;
+   const col=i%2?shade([235,235,235],pal.lit,zc,time):shade([210,40,36],pal.lit,zc,time);P.poly([pr(Xc-w1,y1,zc),pr(Xc-w2,y2,zc),pr(Xc+w2,y2,zc),pr(Xc+w1,y1,zc)],col,0,0,zc)}
+  const tp=pr(Xc,h0+hT+1,zc);P.circ(tp[0],tp[1],Math.max(1.5,FPX*.6/zc),'#ff3b30',time==='night'||time==='blue'?1:.2,0,zc);if(time!=='day')P.halo(tp[0],tp[1],FPX*4/zc,'255,60,40',.6,.5)}}
+function drawMASP(P,time){
+ const X=-22,Xb=-52,z1=46,z2=88,pal=TM[time],red=[204,38,34],con=[150,150,146];
+ const night=time==='night'||time==='blue';
+ const redC=night?shade(red,[.75,.3,.3],0,time):shade(red,pal.sh,60,time),re=night?.25:0;
+ for(const z of[z1,z2])P.poly(fquad(Xb,Xb+2.4,0,19.2,z-1.2),redC,re,0,z);
+ P.poly([pr(X,8.5,z1-1),pr(Xb,8.5,z1-1),pr(Xb,8.5,z2+1),pr(X,8.5,z2+1)],shade(con,[.45,.45,.5],60,time),0,0,60);
+ P.poly(fquad(X,Xb,8.5,16.6,z1-1),shade(con,pal.fr,50,time),0,0,z1);
+ const gl=night?[60,70,80]:time==='golden'?[90,96,110]:[70,86,98];
+ P.poly(quad(X,8.5,16.6,z1-1,z2+1),shade(gl,night?[1,1,1]:pal.sh,60,time),night?.3:.05,0,66);
+ for(let z=z1;z<z2;z+=2.6)P.poly(quad(X+.01,8.5,16.6,z,z+.25),shade([40,44,48],pal.sh,60,time),0,0,66);
+ if(night)for(let z=z1+2;z<z2-2;z+=7){const a=pr(X,12.5,z);P.halo(a[0],a[1],FPX*2.2/z,'255,230,190',.4,.45)}
+ P.poly(quad(X,16.6,19.2,z1-1.2,z2+1.2),redC,re,0,66);P.poly(fquad(X,Xb,16.6,19.2,z1-1.2),redC,re,0,z1);
+ for(const z of[z2,z1]){P.poly(fquad(X,X-2.4,0,19.2,z-1.2),redC,re,0,z);P.poly(quad(X,0,19.2,z-1.2,z+1.2),night?redC:shade(red,time==='golden'?pal.sh:pal.lit,z,time),re,0,z)}}
+function drawTree(P,t,time){
+ const pal=TM[time],k=FPX/t.z,b=pr(t.X,0,t.z),r=rng(t.seed),lit=time==='golden'?t.X>0:true;
+ P.rect(b[0]-.18*k,b[1]-4.2*k*t.s,.36*k,4.2*k*t.s,shade([70,55,45],pal.sh,t.z,time),0,0,t.z);
+ const base=t.ipe||[58,104,52];
+ for(let i=0;i<7;i++){const dx=(r()-.5)*3.6*t.s,dy=(4.6+r()*2.6)*t.s,rr=(1.5+r()*1.2)*t.s,p=pr(t.X+dx,dy,t.z);
+  P.circ(p[0],p[1],rr*k,shade(base.map(v=>v*(.75+r()*.35)),lit?pal.lit:pal.sh,t.z,time),0,0,t.z)}}
+function drawLamp(P,X,z,time){const k=FPX/z,b=pr(X,0,z),t=pr(X,9,z),s=Math.sign(X);
+ P.rect(b[0]-.09*k,t[1],.18*k,b[1]-t[1],shade([70,72,76],TM[time].sh,z,time),0,0,z);
+ const a=pr(X-s*2,9,z);P.rect(Math.min(a[0],t[0]),t[1]-.1*k,Math.abs(a[0]-t[0]),.2*k,shade([70,72,76],TM[time].sh,z,time),0,0,z);
+ const night=time==='night'||time==='blue';P.ell(a[0],a[1]+.12*k,.45*k,.16*k,night?'rgb(255,220,160)':shade([200,200,190],TM[time].sh,z,time),night?1:0,0,z);
+ if(night)P.halo(a[0],a[1]+.2*k,2.2*k,'255,190,110',time==='night'?.45:.3,.3)}
+function drawFig(P,X,z,col,h,time,fl,mult){const k=FPX/z,p=pr(X,0,z),m=mult||TM[time].per;const cc=shade(col,m,z,time),sk=shade([190,145,115],m,z,time),dk=shade([40,40,46],m,z,time);
+ P.rect(p[0]-.16*k*h/1.7,p[1]-.86*k*h/1.7,.32*k*h/1.7,.86*k*h/1.7,dk,0,fl,z);
+ P.rect(p[0]-.22*k*h/1.7,p[1]-1.45*k*h/1.7,.44*k*h/1.7,.62*k*h/1.7,cc,0,fl,z);
+ P.circ(p[0],p[1]-1.58*k*h/1.7,.11*k*h/1.7,sk,0,fl,z)}
+function drawSignal(P,X,z,time){const k=FPX/z,b=pr(X,0,z),t=pr(X,4.6,z);P.rect(b[0]-.07*k,t[1],.14*k,b[1]-t[1],'#222',0,0,z);P.rect(b[0]-.25*k,t[1]-.9*k,.5*k,1.1*k,'#1c1c1c',0,0,z);
+ const on=time==='night'||time==='blue';P.circ(b[0],t[1]-.62*k,.14*k,'#ff3b2f',on?1:.35,0,z);P.circ(b[0],t[1]-.22*k,.14*k,'#3a3a36',0,0,z);if(on)P.halo(b[0],t[1]-.62*k,1.1*k,'255,60,40',.5,.5)}
+function drawPerson(P,time){
+ const X=.6,z=6,k=FPX/z,pp=(x,y)=>pr(X+x,y,z),m=TM[time].per,S=(c)=>shade(c,m,0,time);
+ const coat=S([236,186,38]),coatD=S([190,140,20]),jeans=S([48,70,112]),skin=S([198,150,118]),hair=S([46,30,24]),shoe=S([30,30,32]),bag=S([60,56,52]);
+ P.ell(pp(0,0)[0],pp(0,0)[1],.42*k,.06*k,'rgba(0,0,0,.28)',0,1,z);
+ P.poly([pp(-.17,0),pp(-.17,.86),pp(-.02,.86),pp(-.04,0)],jeans,0,1,z);P.poly([pp(.04,0),pp(.02,.86),pp(.17,.86),pp(.17,0)],jeans,0,1,z);
+ P.poly([pp(-.2,0),pp(-.2,.07),pp(-.03,.07),pp(-.03,0)],shoe,0,1,z);P.poly([pp(.03,0),pp(.03,.07),pp(.2,.07),pp(.2,0)],shoe,0,1,z);
+ P.poly([pp(-.25,.74),pp(-.21,1.44),pp(.21,1.44),pp(.25,.74)],coat,0,1,z);
+ P.poly([pp(-.03,.74),pp(-.03,1.4),pp(.03,1.4),pp(.03,.74)],coatD,0,1,z);
+ P.poly([pp(-.21,1.43),pp(-.3,1.38),pp(-.34,.92),pp(-.26,.9),pp(-.22,1.2)],coat,0,1,z);P.poly([pp(.21,1.43),pp(.3,1.38),pp(.34,.92),pp(.26,.9),pp(.22,1.2)],coat,0,1,z);
+ const h1=pp(-.3,.88),h2=pp(.3,.88);P.circ(h1[0],h1[1],.045*k,skin,0,1,z);P.circ(h2[0],h2[1],.045*k,skin,0,1,z);
+ P.poly([pp(.27,.9),pp(.27,.62),pp(.44,.62),pp(.44,.9)],bag,0,1,z);
+ P.poly([pp(-.05,1.44),pp(-.05,1.5),pp(.05,1.5),pp(.05,1.44)],skin,0,1,z);
+ const hb=pp(0,1.59);P.ell(hb[0],hb[1],.125*k,.15*k,hair,0,1,z);const pt=pp(.11,1.5);P.ell(pt[0],pt[1],.05*k,.1*k,hair,0,1,z);
+ const hd=pp(0,1.585);P.ell(hd[0],hd[1],.094*k,.112*k,skin,0,1,z);const fr=pp(.01,1.672);P.ell(fr[0],fr[1],.1*k,.045*k,hair,0,1,z);
+ const e1=pp(-.04,1.61),e2=pp(.04,1.61);P.circ(e1[0],e1[1],.011*k,'#1a1410',0,1,z);P.circ(e2[0],e2[1],.011*k,'#1a1410',0,1,z);
+ const mo=pp(0,1.535);P.ell(mo[0],mo[1],.025*k,.008*k,S([150,70,70]),0,1,z);
+ if(time==='golden'){P.c.save();P.c.strokeStyle='rgba(255,214,150,.85)';P.c.lineWidth=.02*k;P.c.beginPath();const a=pp(-.125,1.6),b=pp(0,1.79),c2=pp(.125,1.6);P.c.moveTo(a[0],a[1]);P.c.quadraticCurveTo(b[0],b[1],c2[0],c2[1]);const s1=pp(.21,1.44),s2=pp(.3,1.38);P.c.moveTo(s1[0],s1[1]);P.c.lineTo(s2[0],s2[1]);P.c.stroke();P.c.restore()}}
+function drawCar(P,c,z,time){
+ const w=c.bus?2.5:1.8,h=c.bus?3.1:1.45,X=c.X,pal=TM[time],m=time==='golden'?pal.fr:pal.lit,fl=Math.min(1,(5/z)**2);
+ const body=shade(c.bus?[226,226,222]:c.col,m,z,time),glass=shade([30,36,44],m,z,time),dk='#141414';
+ const night=time==='night'||time==='blue',le=night?1:time==='golden'?.35:.06;
+ P.poly(fquad(X-w/2+.1,X-w/2+.4,0,.4,z),dk,0,fl,z);P.poly(fquad(X+w/2-.4,X+w/2-.1,0,.4,z),dk,0,fl,z);
+ P.poly(fquad(X-w/2,X+w/2,.25,c.bus?h*.45:h*.58,z),body,0,fl,z);
+ if(c.bus){P.poly(fquad(X-w/2,X+w/2,h*.45,h,z),body,0,fl,z);P.poly(fquad(X-w/2+.12,X+w/2-.12,h*.5,h*.86,z),glass,0,fl,z);P.poly(fquad(X-w/2+.3,X+w/2-.3,h*.88,h*.97,z),'rgb(255,170,40)',night?.8:.2,fl,z);P.poly(fquad(X-w/2,X+w/2,h*.18,h*.26,z),shade([40,90,170],m,z,time),0,fl,z)}
+ else{P.poly([pr(X-w/2+.12,h*.58,z),pr(X-w/2+.3,h,z),pr(X+w/2-.3,h,z),pr(X+w/2-.12,h*.58,z)],body,0,fl,z);P.poly([pr(X-w/2+.22,h*.6,z),pr(X-w/2+.36,h*.95,z),pr(X+w/2-.36,h*.95,z),pr(X+w/2-.22,h*.6,z)],glass,0,fl,z)}
+ const ly=c.bus?.55:.52,lc=c.dir<0?'rgb(255,250,236)':'rgb(255,46,34)',e=c.dir<0?le:le*.75;
+ for(const s of[-1,1]){const a=pr(X+s*(w/2-.28),ly,z);const r=FPX*.12/z;P.ell(a[0],a[1],r*1.4,r*.8,lc,e,fl,z);if(night)P.halo(a[0],a[1],r*(c.dir<0?7:4),c.dir<0?'255,245,225':'255,50,30',c.dir<0?.45:.4,c.dir<0?.6:.4)}}
+
+const SCN={sky:drawSky,ground:drawGround,
+ far:(P,t)=>{const r=rng(31);for(let x=-420;x<420;x+=14+r()*20){const h=20+r()*80,col=shade([110,115,125],TM[t].fr,1400,t);P.poly(fquad(x,x+12+r()*10,0,h,1500),col,0,0,1500);if(t==='night'||t==='blue')for(let i=0;i<4;i++){const p=pr(x+3+r()*8,4+r()*h*.8,1500);P.rect(p[0],p[1],1.2,1,'rgb(255,210,150)',.5,0,1500)}}
+  for(const b of BLD)if(b.z1>=96)drawBuilding(P,b,t);for(const tr of TREES)if(tr.z>=96)drawTree(P,tr,t);for(let z=110;z<330;z+=30){drawLamp(P,-12.6,z,t);drawLamp(P,12.6,z,t)}},
+ mid:(P,t)=>{for(const b of BLD)if(b.z1>=38&&b.z1<96)drawBuilding(P,b,t);drawMASP(P,t);for(const tr of TREES)if(tr.z>=34&&tr.z<96)drawTree(P,tr,t);for(const z of[50,80]){drawLamp(P,-12.6,z,t);drawLamp(P,12.6,z,t)}for(const p of PEDS)if(p.z>=34)drawFig(P,p.X,p.z,p.c,p.h,t,0)},
+ near:(P,t)=>{for(const b of BLD)if(b.z1<38)drawBuilding(P,b,t);for(const tr of TREES)if(tr.z<34)drawTree(P,tr,t);drawLamp(P,-12.6,20,t);drawLamp(P,12.6,20,t);drawSignal(P,-11.8,11.5,t);drawSignal(P,11.8,11.5,t);for(const p of PEDS)if(p.z<34)drawFig(P,p.X,p.z,p.c,p.h,t,Math.min(1,(5/p.z)**2))},
+ person:drawPerson};
+const LAYERS=[['sky',Infinity],['ground',14],['far',250],['mid',62],['cars',30],['near',22],['person',6]];
+function setT(x,f){const z=f/15,s=W/VW;x.setTransform(z*s,0,0,z*s,W/2*(1-z),H/2*(1-z))}
+const layerCache=new Map();
+function layers(time,f){const key=time+f;let L=layerCache.get(key);if(L)return L;
+ L=LAYERS.map(([n,d])=>{if(n==='cars')return{n,d};const c=mkc(W,H),g=mkc(W,H),cx=c.getContext('2d'),gx=g.getContext('2d');setT(cx,f);setT(gx,f);SCN[n](painter(cx,gx),time);return{n,d,c,g}});
+ layerCache.set(key,L);if(layerCache.size>8)layerCache.delete(layerCache.keys().next().value);return L}
+const scr=mkc(W,H),scrG=mkc(W,H),acc=mkc(W,H),accG=mkc(W,H);
+function renderCars(time,f,tau,t){const a=acc.getContext('2d'),ag=accG.getContext('2d');a.setTransform(1,0,0,1,0,0);ag.setTransform(1,0,0,1,0,0);a.clearRect(0,0,W,H);ag.clearRect(0,0,W,H);
+ const n=t<=1/400?1:clamp(Math.ceil(t*400),2,32);const s=scr.getContext('2d'),sg=scrG.getContext('2d');
+ for(let i=0;i<n;i++){const tt=tau+(n===1?0:t*(i+.5)/n);const tgt=n===1?[a,ag]:[s,sg];if(n>1){s.setTransform(1,0,0,1,0,0);sg.setTransform(1,0,0,1,0,0);s.clearRect(0,0,W,H);sg.clearRect(0,0,W,H)}
+  setT(tgt[0],f);setT(tgt[1],f);const P=painter(tgt[0],tgt[1]);CARS.map(c=>[c,carZ(c,tt)]).sort((x,y)=>y[1]-x[1]).forEach(([c,z])=>drawCar(P,c,z,time));
+  if(n>1){a.globalCompositeOperation='lighter';ag.globalCompositeOperation='lighter';a.globalAlpha=ag.globalAlpha=1/n;a.drawImage(scr,0,0);ag.drawImage(scrG,0,0);a.globalAlpha=ag.globalAlpha=1;a.globalCompositeOperation=ag.globalCompositeOperation='source-over'}}
+ a.setTransform(1,0,0,1,0,0);ag.setTransform(1,0,0,1,0,0);
+ if(t>=.25){setT(a,f);setT(ag,f);a.globalCompositeOperation=ag.globalCompositeOperation='lighter';a.lineCap=ag.lineCap='round';const night=time==='night'||time==='blue',str=clamp(.25+t*.15,.25,1)*(night?1:.35);
+  for(const c of CARS){const w=c.bus?2.5:1.8,ly=c.bus?.55:.52;for(const sd of[-1,1]){let prev=null;a.beginPath();ag.beginPath();for(let i=0;i<=40;i++){const z=carZ(c,tau+t*i/40);const q=pr(c.X+sd*(w/2-.28),ly,z);if(prev&&Math.abs(z-prev)<30){a.lineTo(q[0],q[1]);ag.lineTo(q[0],q[1])}else{a.moveTo(q[0],q[1]);ag.moveTo(q[0],q[1])}prev=z}
+   a.strokeStyle=c.dir<0?`rgba(255,246,228,${str})`:`rgba(255,50,34,${str})`;ag.strokeStyle=`rgba(${Math.round(255*str*(c.dir<0?.9:.6))},0,0,1)`;a.lineWidth=ag.lineWidth=2.2;a.stroke();ag.stroke()}}
+  a.globalCompositeOperation=ag.globalCompositeOperation='source-over';a.setTransform(1,0,0,1,0,0);ag.setTransform(1,0,0,1,0,0)}}
+
+/* blur support */
+const FILT=(()=>{try{const c=mkc(9,9),x=c.getContext('2d');x.filter='blur(2px)';x.fillStyle='#fff';x.fillRect(4,4,1,1);return x.getImageData(2,4,1,1).data[3]>0}catch(e){return false}})();
+const small=mkc(W,H),smx=small.getContext('2d');
+function drawBl(x,src,px){if(px<.45){x.drawImage(src,0,0);return}
+ if(FILT){x.filter=`blur(${Math.min(px,40).toFixed(1)}px)`;x.drawImage(src,0,0);x.filter='none';return}
+ const s=clamp(1/(px*.8),.03,1),w=Math.max(2,Math.round(W*s)),h=Math.max(2,Math.round(H*s));smx.clearRect(0,0,W,H);smx.imageSmoothingQuality='high';smx.drawImage(src,0,0,w,h);x.imageSmoothingQuality='high';x.drawImage(small,0,0,w,h,0,0,W,H)}
+
+/* ================= stats, exposure, AF ================= */
+const LIN=new Float32Array(256);for(let i=0;i<256;i++)LIN[i]=Math.pow(i/255,2.2);
+const statCache=new Map();
+function groundDist(y,f){const z=f/15,s=W/VW,cy=H/2+(CY-VH/2)*z*s,fp=FPX*z*s;return y>cy+1?CAMH*fp/(y-cy):3000}
+function stats(time,f){const key=time+f;let S=statCache.get(key);if(S)return S;
+ const L=layers(time,f),c=mkc(W,H),g=mkc(W,H),cx=c.getContext('2d'),gx=g.getContext('2d');
+ for(const l of L){if(l.n==='cars'){renderCars(time,f,0,0);cx.drawImage(acc,0,0);gx.drawImage(accG,0,0)}else{cx.drawImage(l.c,0,0);gx.drawImage(l.g,0,0)}}
+ const d=cx.getImageData(0,0,W,H).data,gd=gx.getImageData(0,0,W,H).data,G=TIMES[time].G;
+ const lum=i=>(.2126*LIN[d[i]]+.7152*LIN[d[i+1]]+.0722*LIN[d[i+2]])*(1+gd[i]/255*G);
+ const dep=(i,y)=>{const B=gd[i+2];return B===0?Infinity:B===255?groundDist(y,f):B>172?Infinity:2550/B-10};
+ let sum=0,n=0;for(let y=0;y<H;y+=5)for(let x=0;x<W;x+=5){sum+=lum((y*W+x)*4);n++}
+ const cellL=[],cellD=[],gx0=W*.12,gy0=H*.12,cw=W*.76/7,ch=H*.76/7;
+ for(let j=0;j<7;j++)for(let i=0;i<7;i++){let s=0,m=0,md=Infinity;for(let y=gy0+j*ch;y<gy0+(j+1)*ch;y+=3)for(let x=gx0+i*cw;x<gx0+(i+1)*cw;x+=3){const k=((y|0)*W+(x|0))*4;s+=lum(k);m++;
+   if(x>gx0+i*cw+cw*.15&&x<gx0+(i+1)*cw-cw*.15&&y>gy0+j*ch+ch*.15&&y<gy0+(j+1)*ch-ch*.15){const dd=dep(k,y|0);if(dd<md)md=dd}}
+  cellL.push(s/m);cellD.push(md)}
+ S={mean:sum/n,cellL,cellD};statCache.set(key,S);return S}
+const maxAp=f=>{const raw=3.5+2.1*(f-15)/30;return APN.find(v=>v>=raw-.06)||5.6};
+const snapAp=N=>APN.reduce((b,v)=>Math.abs(log2(v/N))<Math.abs(log2(b/N))?v:b,APN[0]);
+const NICE=[4000,3200,2500,2000,1600,1250,1000,800,640,500,400,320,250,200,160,125,100,80,60,50,40,30,25,20,15,13,10,8,6,5,4,3];
+const SECS=[.4,.5,.6,.8,1,1.3,1.6,2,2.5,3,4,5,6,8,10,13,15,20,25,30];
+function snapT(t){if(t<.35){const n=NICE.reduce((b,v)=>Math.abs(log2(v*t))<Math.abs(log2(b*t))?v:b,NICE[0]);return 1/n}return SECS.reduce((b,v)=>Math.abs(log2(v/t))<Math.abs(log2(b/t))?v:b,SECS[0])}
+function fmtT(t){if(t<.35){return '1/'+Math.round(1/t)}return (t<1?t.toFixed(1):String(Math.round(t*10)/10))+'″'}
+function shutSec(v,ts){return v==='B'?2:v==='T'?ts:v==='180X'?1/180:1/Number(v)}
+const isoList=ISOS.filter(v=>typeof v==='number');
+function expo(p){
+ const T=TIMES[p.time],S=stats(p.time,p.f),mA=maxAp(p.f),lg=v=>clamp(log2(Math.max(v,1e-4)/.18),-4,4);
+ let meterEV;const idx=p.afy*7+p.afx;
+ if(p.ael&&ui.aelEV!=null)meterEV=ui.aelEV;
+ else if(p.meter==='SPOT')meterEV=T.ev+lg(S.cellL[idx]);else if(p.meter==='AVERAGE')meterEV=T.ev+.9*lg(S.mean);else meterEV=T.ev+.3*lg(S.mean);
+ const mode=p.shut==='A'?(p.ap==='A'?'P':'A'):(p.ap==='A'?'S':'M');
+ const target=meterEV-(mode==='M'?0:p.ec),isoAuto=p.iso==='AUTO';
+ let iso=isoAuto?200:isoNum(p.iso);
+ let dr=p.dr==='AUTO'?((p.time==='golden'||p.time==='night')&&(isoAuto||iso>=400)?200:100):parseInt(p.dr);
+ const drMin=dr>=400?800:dr>=200?400:0;if(iso<drMin)iso=drMin;
+ const tmin=1/Math.max(60,Math.round(1.5*p.f)),isoMax=Math.max(p.isoMax,iso),warn={},notes=[];
+ const flashOn=p.flashUp&&p.flash!=='SUPPRESSED'&&(p.flash!=='AUTO'||T.ev<=10||p.time==='golden');
+ let N=p.ap==='A'?null:Math.max(p.ap,mA),t=p.shut==='A'?null:shutSec(p.shut,p.tsec);
+ if(p.ap!=='A'&&p.ap<mA)notes.push(`f/${p.ap} is not possible at ${p.f} mm; the lens opens to f/${mA}.`);
+ const e100=()=>target+log2(iso/100);
+ const raise=()=>{if(isoAuto&&t>tmin){iso=clamp(iso*t/tmin,iso,isoMax);t=N*N/2**e100()}};
+ if(mode==='P'){const e=e100();N=Math.max(mA,e>=13?8:e>=11?5.6:mA);t=N*N/2**e;raise()}
+ else if(mode==='A'){t=N*N/2**e100();raise()}
+ else if(mode==='S'){let n=Math.sqrt(t*2**e100());if(n<mA&&isoAuto){iso=clamp(iso*(mA/n)**2,iso,isoMax);n=Math.sqrt(t*2**e100())}if(n<mA-.01){warn.N=1;n=mA}if(n>22){warn.N=1;n=22}N=n}
+ else if(isoAuto){iso=clamp(100*2**(log2(N*N/t)-target),200,isoMax)}
+ if(flashOn){if(p.flash!=='SLOW SYNC'&&(mode==='P'||mode==='A')){if(t>1/60){t=1/60;notes.push('With flash the camera keeps the shutter at 1/60 or faster, so the background goes darker.')}}
+  if(t<1/180){t=1/180;notes.push('The flash only works at 1/180 s or slower (the 180X mark), so the shutter was limited.')}}
+ if(mode!=='M'){if(t>30){t=30;warn.t=1}if(t<1/4000){t=1/4000;warn.t=1}t=snapT(t)}
+ if(mode==='S'||mode==='P')N=Math.max(mA,snapAp(N));
+ if(isoAuto)iso=isoList.reduce((b,v)=>Math.abs(log2(v/iso))<Math.abs(log2(b/iso))?v:b,200);
+ const camEV=log2(N*N/t)-log2(iso/100),K=2**(T.ev-camEV);
+ const reach=7/N*Math.sqrt(iso/200),fk=flashOn?clamp(1-.6*K,.25,1)*Math.min(1,(reach/6)**2)*1.3:0;
+ const safe=1/(1.5*p.f)*(p.is!=='OFF'?6:1),shake=p.tripod||t<=safe?0:clamp((t/safe-1)*1.1,0,16);
+ return{mode,N,t,iso,isoAuto,dr,meterEV,camEV,K,ind:meterEV-camEV,flashOn,fk,reach,warn,notes,shake,safe,maxAp:mA,liveK:(mode==='M'&&!p.prevM)?2**(T.ev-meterEV):K}}
+function doAF(silent){
+ if(st.fmode==='M'){ui.focusD=st.mf;ui.afFail=false;ui.multi=null;return true}
+ const S=stats(st.time,st.f);let d,cells=null;
+ if(st.afmode==='MULTI'){let best=Infinity;for(let j=1;j<6;j++)for(let i=1;i<6;i++)best=Math.min(best,S.cellD[j*7+i]);d=best;cells=[];if(best<Infinity)for(let j=1;j<6;j++)for(let i=1;i<6;i++)if(S.cellD[j*7+i]<=best*1.35)cells.push(j*7+i)}
+ else d=S.cellD[st.afy*7+st.afx];
+ const fail=d===Infinity||(st.macro&&d>1.5);
+ ui.multi=cells;if(fail){ui.afFail=true;if(!silent)beep(true);return false}
+ ui.afFail=false;ui.focusD=d;if(!silent)beep();return true}
+
+/* ================= image pipeline ================= */
+const lutCache=new Map();
+function toneLUT(dr,ht,sh,con,low){const key=[dr,ht,sh,con,low].join();let L=lutCache.get(key);if(L)return L;L=new Float32Array(4096);
+ const Wt=(dr>=400?4.6:dr>=200?2.3:1.15)*(low?.8:1),f=x=>x*(1+x/(Wt*Wt))/(1+x),k=.18/f(.18);
+ for(let i=0;i<4096;i++){const x=i/256;let y=Math.min(1,f(x)*k);y=Math.pow(y,1/2.2);
+  y+=ht*.16*Math.max(0,y-.45)*(1-y)*4;y-=sh*.16*Math.max(0,.5-y)*y*4;y=.5+(y-.5)*con;L[i]=y<0?0:y>1?1:y}
+ lutCache.set(key,L);if(lutCache.size>40)lutCache.delete(lutCache.keys().next().value);return L}
+function kRGB(K){const t=K/100;let r,g,b;if(t<=66){r=255;g=99.47*Math.log(t)-161.12;b=t<=19?0:138.52*Math.log(t-10)-305.04}else{r=329.7*Math.pow(t-60,-.1332);g=288.12*Math.pow(t-60,-.0755);b=255}return[r,g,b].map(v=>clamp(v,1,255))}
+function wbGains(p){const T=TIMES[p.time];const k=p.wb==='AUTO'?5500+(T.k-5500)*.6:p.wb==='CUSTOM'?T.k:p.wb==='K'?p.wbk:WB[p.wb];
+ const a=kRGB(5500),b=kRGB(k);let g=[a[0]/b[0],a[1]/b[1],a[2]/b[2]];g=g.map(v=>Math.pow(v/g[1],.85));if(p.wb.startsWith('FLUOR'))g[1]*=.94;if(p.wb==='UNDERWATER')g[0]*=1.2;return{g,k:Math.round(k)}}
+const comp=mkc(W,H),compG=mkc(W,H),cx0=comp.getContext('2d',{willReadFrequently:true}),cg0=compG.getContext('2d',{willReadFrequently:true}),tmpc=mkc(W,H);
+const dof=(d,s,f,N)=>{if(d===s)return 0;const fm=f/1000,c=fm*fm/N*Math.abs((s===Infinity?0:1/s)-(d===Infinity?0:1/d));return Math.min(28,c/.0235*W*1.7)};
+let lastHist=null;
+function render(p,ex,live,out){
+ const Ls=layers(p.time,p.f);cx0.setTransform(1,0,0,1,0,0);cg0.setTransform(1,0,0,1,0,0);cx0.clearRect(0,0,W,H);cg0.clearRect(0,0,W,H);
+ const s=p.focusD;
+ for(const l of Ls){const b=dof(l.d,s,p.f,ex.N);if(l.n==='cars'){renderCars(p.time,p.f,p.tau,live?0:ex.t);drawBl(cx0,acc,b);drawBl(cg0,accG,b)}else{drawBl(cx0,l.c,b);drawBl(cg0,l.g,b)}}
+ if(!live&&ex.shake>.5){for(const [cv,x] of[[comp,cx0],[compG,cg0]]){const t=tmpc.getContext('2d');t.clearRect(0,0,W,H);t.drawImage(cv,0,0);x.clearRect(0,0,W,H);drawBl(x,tmpc,ex.shake)}}
+ const id=cx0.getImageData(0,0,W,H),gd=cg0.getImageData(0,0,W,H).data,d=id.data,n=d.length;
+ const film=FILMS[p.film]||FILMS['PROVIA / STANDARD'],{g:[wr,wg,wb]}=wbGains(p),T=TIMES[p.time];
+ const K=live?ex.liveK:ex.K,G=T.G,fk=live?0:ex.fk,lut=toneLUT(ex.dr,p.ht,p.sh,film.c||1,typeof p.iso==='string'&&p.iso.startsWith('L'));
+ const sat=(film.s||1)*(1+.14*p.col)*(1-.07*Math.max(0,log2(ex.iso/1600))),mono=film.m,sep=film.sep,[tr,tg,tb]=film.t||[1,1,1];
+ const noise=.011*Math.sqrt(ex.iso/200)*(1-.16*p.nr)*(live?.6:1)*(ex.iso>6400?1.3:1);
+ let rs=(p.tau*1000|0)+12345;const hist=new Uint32Array(64);
+ for(let i=0;i<n;i+=4){const m=K*(1+gd[i]*(1/255)*G)+fk*gd[i+1]*(1/255);
+  let r=LIN[d[i]]*m*wr,g=LIN[d[i+1]]*m*wg,b=LIN[d[i+2]]*m*wb;
+  r=lut[r>=15.99?4095:(r*256)|0];g=lut[g>=15.99?4095:(g*256)|0];b=lut[b>=15.99?4095:(b*256)|0];
+  if(mono){let v=r*mono[0]+g*mono[1]+b*mono[2];if(sep){r=v*1.07;g=v*.94;b=v*.74}else r=g=b=v}
+  else{const l=.299*r+.587*g+.114*b;r=(l+(r-l)*sat)*tr;g=(l+(g-l)*sat)*tg;b=(l+(b-l)*sat)*tb}
+  if(noise>.004){rs^=rs<<13;rs^=rs>>>17;rs^=rs<<5;const u1=(rs>>>0)/4294967296;rs^=rs<<13;rs^=rs>>>17;rs^=rs<<5;const u2=(rs>>>0)/4294967296;rs^=rs<<13;rs^=rs>>>17;rs^=rs<<5;const u3=(rs>>>0)/4294967296;
+   const amp=noise*(1.3-(r+g+b)/3),cmn=(u1+u2-1)*amp*1.3,ch=(u3-.5)*amp*(mono?0:.8);r+=cmn+ch;g+=cmn;b+=cmn-ch}
+  d[i]=r*255;d[i+1]=g*255;d[i+2]=b*255;d[i+3]=255;
+  if((i&28)===0)hist[Math.min(63,((.299*d[i]+.587*d[i+1]+.114*d[i+2])/4)|0)]++}
+ const a=.17*p.shp-.06*p.nr;
+ if(Math.abs(a)>.02){const src=new Uint8ClampedArray(d),w4=W*4;for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=(y*W+x)*4;for(let c=0;c<3;c++){const v=src[i+c];d[i+c]=v+a*(4*v-src[i+c-4]-src[i+c+4]-src[i+c-w4]-src[i+c+w4])}}}
+ out.getContext('2d').putImageData(id,0,0);return hist}
+
+/* ================= display drawing ================= */
+const live=mkc(W,H),cnt=mkc(W,H),cx=cnt.getContext('2d');
+const SC=$('screen'),scx=SC.getContext('2d');
+const lcdC=mkc(600,400),lcdx=lcdC.getContext('2d');
+let lcdTex=null,evfOn=false;
+const F=(w,s)=>`${w} ${s}px "Barlow Condensed",Barlow,sans-serif`;
+function txt(x,y,s,col='#fff',size=24,align='left',w=600){cx.font=F(w,size);cx.textAlign=align;cx.textBaseline='middle';cx.fillStyle='rgba(0,0,0,.55)';cx.fillText(s,x+1.5,y+1.5);cx.fillStyle=col;cx.fillText(s,x,y)}
+const vis=dev=>{if(!st.power||ui.asleep)return false;const eye=st.look==='EVF'||st.block;if(st.view==='EYE')return dev==='EVF'?eye:!eye;return st.view===dev};
+function afRect(i,j,sz){const gx0=W*.12,gy0=H*.12,cw=W*.76/7,ch=H*.76/7,k=.45+.2*sz;const x=gx0+(i+.5)*cw,y=gy0+(j+.5)*ch;return[x-cw*k/2*1.6,y-ch*k/2*1.6,cw*k*1.6,ch*k*1.6]}
+function overlays(ex){
+ const now=performance.now(),info=st.disp!=='INFO OFF';
+ const asp=st.size.split(' ')[1];cx.fillStyle='rgba(0,0,0,.55)';
+ if(asp==='16:9'){const bh=(H-W*9/16)/2;cx.fillRect(0,0,W,bh);cx.fillRect(0,H-bh,W,bh)}else if(asp==='1:1'){const bw=(W-H)/2;cx.fillRect(0,0,bw,H);cx.fillRect(W-bw,0,bw,H)}
+ if(st.grid!=='OFF'){cx.strokeStyle='rgba(255,255,255,.45)';cx.lineWidth=1;cx.beginPath();const nx=st.grid==='GRID 24'?6:3,ny=st.grid==='GRID 24'?4:3;
+  if(st.grid==='HD FRAMING'){const bh=(H-W*9/16)/2;cx.rect(0,bh,W,H-2*bh)}else{for(let i=1;i<nx;i++){cx.moveTo(W*i/nx,0);cx.lineTo(W*i/nx,H)}for(let i=1;i<ny;i++){cx.moveTo(0,H*i/ny);cx.lineTo(W,H*i/ny)}}cx.stroke()}
+ if(st.fmode!=='M'){cx.lineWidth=3;const col=ui.afFail?'#ff4a3d':ui.afShow>now?'#4cff6a':'#fff';cx.strokeStyle=col;
+  if(st.afmode==='MULTI'&&ui.multi&&ui.afShow>now){for(const c of ui.multi){const r=afRect(c%7,(c/7)|0,0);cx.strokeRect(r[0],r[1],r[2],r[3])}}
+  else if(st.afmode!=='MULTI'){const r=afRect(st.afx,st.afy,st.afsize);cx.strokeRect(r[0],r[1],r[2],r[3])}
+  else{cx.strokeStyle='rgba(255,255,255,.6)';cx.lineWidth=2;cx.strokeRect(W*.2,H*.2,W*.6,H*.6)}}
+ if(!info)return;
+ cx.fillStyle='rgba(0,0,0,.28)';cx.fillRect(0,0,W,40);cx.fillRect(0,H-46,W,46);
+ cx.fillStyle='#fff';cx.fillRect(12,8,30,26);txt(27,21,ex.mode,'#000',24,'center',700);
+ const film=FILMS[st.film].ab,wbt=st.wb==='AUTO'?'AWB':st.wb==='K'?st.wbk+'K':st.wb==='CUSTOM'?'CWB':st.wb[0]+((st.wb.match(/\d/)||[''])[0]);
+ const drive=st.drive==='S'?'':st.drive+'  ';
+ txt(54,21,`${drive}${film}  ${wbt}  DR${ex.dr}`,'#fff',22);
+ const qa=st.q.replace('FINE','F').replace('NORMAL','N');const rem=Math.max(0,Math.floor(32000/({'FINE':7,'NORMAL':4,'FINE+RAW':32,'NORMAL+RAW':29,'RAW':25}[st.q]))-ui.shots.length);
+ txt(W-70,21,`${qa}   ${st.size}   ${rem}`,'#fff',22,'right');
+ cx.strokeStyle='#fff';cx.lineWidth=2;cx.strokeRect(W-56,12,34,18);cx.fillStyle='#fff';cx.fillRect(W-22,17,4,8);for(let i=0;i<3;i++)cx.fillRect(W-53+i*10.5,15,8.5,12);
+ let ly=66;const side=s=>{txt(14,ly,s,'#fff',20);ly+=28};
+ if(st.macro)side('MACRO');if(st.flashUp)side(ex.flashOn?'FLASH '+st.flash:'FLASH OFF');if(st.is!=='OFF')side('OIS');if(st.ael)side('AE-L AF-L');if(st.timer!=='OFF')side('TIMER '+st.timer.split(' ')[0]+'s');
+ if(ex.shake>0)side('SHAKE!');if(st.fmode==='C')side('AF-C');if(st.fmode==='M')side('MF');
+ const by=H-23;const tC=ex.warn.t?'#ff4a3d':'#fff',nC=ex.warn.N?'#ff4a3d':'#fff';
+ txt(W*.2,by,fmtT(ex.t),tC,30,'center',700);txt(W*.34,by,'F'+(Math.round(ex.N*10)/10),nC,30,'center',700);
+ const sx=W*.44,sw=W*.3;cx.fillStyle='#fff';for(let i=-3;i<=3;i++){const x=sx+(i+3)/6*sw;cx.fillRect(x-1,by-(i===0?10:6),2,i===0?14:8)}
+ cx.font=F(600,15);cx.textAlign='center';cx.fillText('−',sx-12,by+1);cx.fillText('+',sx+sw+12,by+1);
+ const iv=clamp(ex.ind,-3.2,3.2),mx=sx+(iv+3)/6*sw;cx.fillStyle=Math.abs(ex.ind)>3?'#ff4a3d':'#ffd84a';cx.beginPath();cx.moveTo(mx,by+4);cx.lineTo(mx-7,by+14);cx.lineTo(mx+7,by+14);cx.fill();
+ txt(W*.86,by,'ISO '+ex.iso+(ex.isoAuto?' A':''),'#fff',26,'center',700);
+ if(st.fmode==='M'){const y=H-70,x0=W*.25,x1=W*.75,pos=v=>x0+(1-(v===Infinity?0:clamp(1/v,0,3.33)/3.33)**.5)*(x1-x0);cx.fillStyle='rgba(0,0,0,.45)';cx.fillRect(x0-10,y-14,x1-x0+20,28);cx.fillStyle='#fff';cx.fillRect(x0,y,x1-x0,2);
+  for(const v of[.3,1,3,10,Infinity]){const x=pos(v);cx.fillRect(x-1,y-6,2,8);txt(x,y+12,v===Infinity?'∞':String(v),'#ddd',13,'center')}
+  cx.fillStyle='#4aa8ff';cx.fillRect(pos(st.mf)-2,y-12,4,18);txt(x1+16,y,'MF '+fmtF(st.mf),'#fff',18)}
+ if(st.disp==='CUSTOM'&&lastHist){const hx=W-210,hy=56,hw=190,hh=80,mxh=Math.max(...lastHist)||1;cx.fillStyle='rgba(0,0,0,.5)';cx.fillRect(hx,hy,hw,hh);cx.fillStyle='rgba(255,255,255,.85)';for(let i=0;i<64;i++){const h=Math.min(1,lastHist[i]/mxh)*(hh-6);cx.fillRect(hx+i*hw/64,hy+hh-h,hw/64,h)}cx.strokeStyle='rgba(255,255,255,.4)';cx.strokeRect(hx,hy,hw,hh)}
+ if(ui.afFail&&st.fmode!=='M')txt(W/2,72,st.macro?'AF failed: MACRO is on and the subject is far':'AF failed: nothing to focus on there','#ff4a3d',22,'center');
+}
+function panel(x,y,w,h){cx.fillStyle='rgba(12,12,14,.93)';cx.fillRect(x,y,w,h);cx.strokeStyle='rgba(255,255,255,.18)';cx.strokeRect(x+.5,y+.5,w-1,h-1)}
+const HL='#f3c84b';
+function drawMenu(){panel(60,40,W-120,H-80);const setup=ui.mi>=MENU_SPLIT;cx.fillStyle='#2a2a30';cx.fillRect(60,40,W-120,44);
+ txt(84,62,setup?'SET-UP MENU':'SHOOTING MENU','#fff',24,'left',700);txt(W-84,62,(setup?2:1)+' / 2','#aaa',20,'right');
+ const rows=9,start=clamp(ui.mi-4,0,MENU.length-rows);for(let r=0;r<rows;r++){const i=start+r,k=MENU[i];if(!k)break;const y=100+r*48;
+  if(i===ui.mi){cx.fillStyle=HL;cx.fillRect(66,y-4,W-132,44)}const c=i===ui.mi?'#111':'#fff';
+  txt(84,y+18,SET[k].l.toUpperCase(),c,22,'left',600);txt(W-84,y+18,fmt(k,st[k]),c,22,'right',500)}
+ if(ui.msub>=0){const k=MENU[ui.mi],o=SET[k].o,rows2=Math.min(o.length,9),s2=clamp(ui.msub-4,0,o.length-rows2),x=W*.5,w=W*.5-80;panel(x,90,w,rows2*44+16);
+  for(let r=0;r<rows2;r++){const i=s2+r,y=98+r*44;if(i===ui.msub){cx.fillStyle=HL;cx.fillRect(x+6,y,w-12,40)}txt(x+20,y+20,fmt(k,o[i]),i===ui.msub?'#111':'#fff',22,'left',600);if(o[i]===st[k])txt(x+w-20,y+20,'●',i===ui.msub?'#111':HL,16,'right')}}
+ txt(W/2,H-58,'▲▼ move  ·  ▶/OK open  ·  DISP/BACK back','#aaa',18,'center')}
+function drawQ(){panel(40,50,W-80,H-100);const cw=(W-100)/4,ch=96;
+ for(let i=0;i<16;i++){const k=QI[i],x=50+(i%4)*cw,y=60+((i/4)|0)*ch;if(i===ui.qi){cx.fillStyle=HL;cx.fillRect(x,y,cw-8,ch-8)}else{cx.fillStyle='rgba(255,255,255,.06)';cx.fillRect(x,y,cw-8,ch-8)}
+  const c=i===ui.qi?'#111':'#fff';txt(x+12,y+24,SET[k].l.toUpperCase().replace(' (SENSITIVITY)','').replace('EVF/LCD ','').slice(0,18),i===ui.qi?'#333':'#aaa',15,'left',600);
+  let v=fmt(k,st[k]);if(v.length>14)v=v.slice(0,13)+'…';txt(x+12,y+58,v,c,22,'left',700)}
+ txt(W/2,500,'Q MENU  ·  selector moves · command dial changes · Q or OK closes','#fff',18,'center')}
+function drawList(){const k=ui.list.k,o=SET[k].o,rows=Math.min(o.length,10),s=clamp(ui.list.i-5,0,o.length-rows),x=W-340,w=300,y0=60;panel(x,y0,w,rows*42+60);
+ txt(x+16,y0+24,SET[k].l.toUpperCase(),'#fff',20,'left',700);
+ for(let r=0;r<rows;r++){const i=s+r,y=y0+48+r*42;if(i===ui.list.i){cx.fillStyle=HL;cx.fillRect(x+6,y,w-12,38)}txt(x+18,y+19,fmt(k,o[i]),i===ui.list.i?'#111':'#fff',21,'left',600);if(o[i]===st[k])txt(x+w-18,y+19,'●',i===ui.list.i?'#111':HL,15,'right')}}
+function drawAF(){cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(0,0,W,H);for(let j=0;j<7;j++)for(let i=0;i<7;i++){const r=afRect(i,j,0);cx.fillStyle='rgba(255,255,255,.5)';cx.fillRect(r[0]+r[2]/2-2,r[1]+r[3]/2-2,4,4)}
+ const r=afRect(st.afx,st.afy,st.afsize);cx.strokeStyle=HL;cx.lineWidth=4;cx.strokeRect(r[0],r[1],r[2],r[3]);txt(W/2,H-28,'FOCUS AREA  ·  selector moves  ·  command dial resizes  ·  OK sets','#fff',20,'center')}
+function drawPlay(i,brief){const s=ui.shots[i];if(!s){txt(W/2,H/2,'NO IMAGE','#fff',30,'center',700);return}
+ const c=s.cv,sc=Math.min(W/c.width,H/c.height),w=c.width*sc,h=c.height*sc;cx.drawImage(c,(W-w)/2,(H-h)/2,w,h);
+ if(s.movie){cx.fillStyle='#e33';cx.beginPath();cx.arc(30,30,9,0,7);cx.fill();txt(46,30,'MOVIE 1080p','#fff',20)}
+ if(brief)return;cx.fillStyle='rgba(0,0,0,.5)';cx.fillRect(0,H-40,W,40);
+ txt(16,H-20,`${fmtT(s.ex.t)}  F${Math.round(s.ex.N*10)/10}  ISO ${s.ex.iso}  ${ecTxt(s.p.ec)}  ${FILMS[s.p.film].ab}  ${s.p.q}`,'#fff',21);txt(W-16,H-20,`${i+1}/${ui.shots.length}`,'#fff',21,'right');
+ txt(16,24,'▶ PLAYBACK','#fff',20,'left',700);if(s.raw)txt(W-16,24,'RAW','#ffd84a',20,'right',700)}
+function drawScreen(){
+ const now=performance.now(),ex=ui.lastEx;cx.setTransform(1,0,0,1,0,0);cx.fillStyle='#000';cx.fillRect(0,0,W,H);
+ const on=st.power&&!ui.asleep;
+ if(on&&!ui.black&&ex){
+  if(ui.mode==='play')drawPlay(ui.pi);
+  else if(ui.reviewUntil>now)drawPlay(ui.shots.length-1,true);
+  else{cx.drawImage(live,0,0);overlays(ex);
+   if(ui.mode==='menu')drawMenu();else if(ui.mode==='q')drawQ();else if(ui.mode==='list')drawList();else if(ui.mode==='af')drawAF()}
+  if(ui.count>0){txt(W/2,H/2,String(ui.count),'#fff',140,'center',700)}
+  if(ui.toastUntil>now){cx.font=F(600,24);const w=cx.measureText(ui.toast).width+40;cx.fillStyle='rgba(0,0,0,.78)';cx.fillRect(W/2-w/2,H*.38,w,48);txt(W/2,H*.38+24,ui.toast,'#fff',24,'center')}}
+ const vl=vis(st.look);scx.setTransform(1,0,0,1,0,0);scx.fillStyle='#000';scx.fillRect(0,0,W,H);if(vl)scx.drawImage(cnt,0,0);
+ const wrap=$('scrwrap');wrap.classList.toggle('evf',st.look==='EVF');
+ const blur=st.look==='EVF'?Math.abs(st.diop)*1.4:0;SC.style.filter=`${blur?`blur(${blur}px) `:''}brightness(${1+.13*st.bri})`;
+ const dk=$('dark');const why=darkReason();dk.style.display=vl?'none':'grid';if(!vl)dk.innerHTML=why;
+ lcdx.fillStyle='#000';lcdx.fillRect(0,0,600,400);if(vis('LCD'))lcdx.drawImage(cnt,0,0,600,400);if(lcdTex)lcdTex.needsUpdate=true;evfOn=vis('EVF');
+ $('scrcap').textContent=caption()}
+function darkReason(){
+ if(!st.power)return '<div><b>The camera is off</b>Flip the ON/OFF lever around the shutter button.</div>';
+ if(ui.asleep)return '<div><b>The camera fell asleep</b>AUTO POWER OFF turned it off to save battery. Half-press the shutter to wake it.</div>';
+ if(st.look==='EVF'&&st.view==='LCD')return '<div><b>Viewfinder dark: VIEW MODE is LCD ONLY</b>The camera is sending the picture only to the back screen. Press VIEW MODE (left of the viewfinder) until EYE SENSOR or EVF ONLY appears.</div>';
+ if(st.look==='LCD'&&st.view==='EVF')return '<div><b>Back screen off: VIEW MODE is EVF ONLY</b>Press VIEW MODE until EYE SENSOR or LCD ONLY appears.</div>';
+ if(st.look==='LCD'&&st.block)return '<div><b>Back screen off: the eye sensor is covered</b>The little sensor beside the eyepiece thinks your eye is there, so it switched to the viewfinder. Check for a strap, finger, jacket or dirt over it.</div>';
+ return '<div><b>Display off</b></div>'}
+function caption(){if(!ui.lastEx)return '';const ex=ui.lastEx,where=st.look==='EVF'?'Viewfinder':'Back screen';
+ const vm={EYE:'EYE SENSOR',EVF:'EVF ONLY',LCD:'LCD ONLY'}[st.view];
+ let s=`${where} · VIEW MODE ${vm} · ${TIMES[st.time].n} · ${st.f} mm (≈${Math.round(st.f*1.5)} mm full-frame)`;
+ if(ex.mode==='M'&&!st.prevM)s+=' · exposure preview OFF: the screen is not showing the real brightness';
+ if(st.look==='EVF'&&st.diop!==0)s+=' · viewfinder blurry: diopter is off';
+ return s}
+
+/* ================= render scheduling ================= */
+let pend=false;
+function requestRender(){if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;doRender()})}
+const P=()=>({...st,focusD:ui.focusD,tau:ui.tau});
+function doRender(){if(st.fmode==='C'&&ui.mode==='shoot')doAF(true);if(st.fmode==='M')ui.focusD=st.mf;
+ const p=P(),ex=expo(p);ui.lastEx=ex;lastHist=render(p,ex,true,live);drawScreen();drawTri(ex);updateBg()}
+let bgKey='';
+function updateBg(){if(bgKey===st.time)return;bgKey=st.time;const L=layers(st.time,15),c=mkc(W,H),x=c.getContext('2d');for(const l of L)if(l.c)x.drawImage(l.c,0,0);renderCars(st.time,15,0,0);x.drawImage(acc,0,0);
+ try{$('stage').style.backgroundImage=`url(${c.toDataURL('image/jpeg',.7)})`}catch(e){}}
+
+/* ================= sound ================= */
+let AC=null;function ac(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){AC=null}return AC}
+function beep(bad){const a=ac();if(!a)return;const o=a.createOscillator(),g=a.createGain();o.frequency.value=bad?700:2600;g.gain.value=.04;o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+(bad?.18:.06))}
+function click(){const a=ac();if(!a)return;for(const [t0,len,v] of[[0,.02,.25],[.07,.025,.18]]){const b=a.createBuffer(1,a.sampleRate*len,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**2;const s=a.createBufferSource(),g=a.createGain(),f=a.createBiquadFilter();f.type='bandpass';f.frequency.value=2200;g.gain.value=v;s.buffer=b;s.connect(f).connect(g).connect(a.destination);s.start(a.currentTime+t0)}}
+
+/* ================= actions ================= */
+function toast(s){ui.toast=s;ui.toastUntil=performance.now()+1900;setTimeout(drawScreen,1950)}
+function setVal(k,v,quiet){st[k]=v;
+ if(k==='iso'&&typeof v==='string'&&v!=='AUTO'&&st.q.includes('RAW')){st.q='FINE';toast('Extended ISO is JPEG only: quality set to FINE')}
+ if(k==='q'&&v.includes('RAW')&&typeof st.iso==='string'&&st.iso!=='AUTO'){st.iso=200;toast('RAW needs ISO 200–6400: ISO set to 200')}
+ if((k==='dr'||k==='iso')&&!quiet){const iv=isoNum(st.iso);if(iv&&st.dr==='200%'&&iv<400)toast('DR 200% needs ISO 400+: the camera uses ISO 400');if(iv&&st.dr==='400%'&&iv<800)toast('DR 400% needs ISO 800+: the camera uses ISO 800')}
+ if(k==='fmode'||k==='mf'||k==='afx'||k==='afy'||k==='macro'||k==='afmode')doAF(true);
+ refresh()}
+function turn(id,dir){const c=CTL[id];if(!c||!c.v)return;
+ if(id==='zoom'&&!st.power){ui.cur={t:'ctl',id};renderInfo('The power zoom only moves when the camera is on.');return}
+ if(id==='focus'&&st.fmode!=='M'){ui.cur={t:'ctl',id};renderInfo('The focus ring does nothing in S or C mode here: flip the focus selector on the front to M first.');return}
+ let key=c.key;if(id==='cmd'){if(!st.power)return;if(ui.mode!=='shoot'){cmdCtx(dir);return}if(st.shut==='T')key='tsec'}
+ const arr=id==='cmd'&&st.shut==='T'?TSEC:c.v(),i=arr.indexOf(st[key]),ni=clamp((i<0?0:i)+dir,0,arr.length-1);
+ if(id==='cmd')cmdAngle+=dir*.45;
+ setVal(key,arr[ni]);if(id==='cmd'&&key==='ap')toast(st.ap==='A'?'Aperture A (camera chooses)':`Aperture f/${Math.max(st.ap,maxAp(st.f))}`)}
+function cmdCtx(dir){cmdAngle+=dir*.45;
+ if(ui.mode==='menu'){if(ui.msub>=0)ui.msub=clamp(ui.msub+dir,0,SET[MENU[ui.mi]].o.length-1);else ui.mi=clamp(ui.mi+dir,0,MENU.length-1)}
+ else if(ui.mode==='q'){const k=QI[ui.qi],o=SET[k].o,i=o.indexOf(st[k]);setVal(k,o[clamp(i+dir,0,o.length-1)]);return}
+ else if(ui.mode==='list'){ui.list.i=clamp(ui.list.i+dir,0,SET[ui.list.k].o.length-1)}
+ else if(ui.mode==='af'){st.afsize=clamp(st.afsize+dir,0,4)}
+ else if(ui.mode==='play'){ui.pi=clamp(ui.pi+dir,0,Math.max(0,ui.shots.length-1));ui.cur={t:'shot',i:ui.pi}}
+ refresh()}
+function openList(k){ui.mode='list';ui.list={k,i:Math.max(0,SET[k].o.indexOf(st[k]))}}
+function nav(d){
+ if(ui.mode==='menu'){if(ui.msub<0){if(d==='up')ui.mi=(ui.mi+MENU.length-1)%MENU.length;else if(d==='down')ui.mi=(ui.mi+1)%MENU.length;else if(d==='right')press('ok',1);else ui.mode='shoot'}
+  else{const o=SET[MENU[ui.mi]].o;if(d==='up')ui.msub=Math.max(0,ui.msub-1);else if(d==='down')ui.msub=Math.min(o.length-1,ui.msub+1);else if(d==='left')ui.msub=-1;else press('ok',1)}}
+ else if(ui.mode==='q'){const m={up:-4,down:4,left:-1,right:1}[d];ui.qi=(ui.qi+m+16)%16}
+ else if(ui.mode==='list'){const o=SET[ui.list.k].o;if(d==='up')ui.list.i=Math.max(0,ui.list.i-1);else if(d==='down')ui.list.i=Math.min(o.length-1,ui.list.i+1);else if(d==='left')ui.mode='shoot';else press('ok',1)}
+ else if(ui.mode==='af'){if(d==='up')st.afy=Math.max(0,st.afy-1);if(d==='down')st.afy=Math.min(6,st.afy+1);if(d==='left')st.afx=Math.max(0,st.afx-1);if(d==='right')st.afx=Math.min(6,st.afx+1);doAF(true)}
+ else if(ui.mode==='play'){if(d==='left')ui.pi=Math.max(0,ui.pi-1);if(d==='right')ui.pi=Math.min(ui.shots.length-1,ui.pi+1);ui.cur={t:'shot',i:ui.pi}}
+ else{if(d==='up'){st.macro=!st.macro;doAF(true);toast('MACRO '+(st.macro?'ON':'OFF'))}else if(d==='right')openList('flash');else toast('◀▼ move through menus and lists')}}
+function press(id,dir){
+ pressT[id]=1;
+ if(id==='power'){st.power=!st.power;ui.mode='shoot';ui.asleep=false;refresh();return}
+ if(id==='flashbtn'){st.flashUp=!st.flashUp;refresh();return}
+ if(id==='fsw'){const o=['S','C','M'];setVal('fmode',o[(o.indexOf(st.fmode)+(dir<0?2:1))%3]);toast('FOCUS MODE '+st.fmode);return}
+ if(CTL[id]&&CTL[id].k==='dial'){turn(id,dir);return}
+ if(!st.power){refresh();return}
+ if(ui.asleep){ui.asleep=false;refresh();return}
+ if(ui.count>0)return;
+ switch(id){
+  case 'shutter':shutter();break;
+  case 'view':{const o=['EYE','EVF','LCD'];st.view=o[(o.indexOf(st.view)+1)%3];toast('VIEW MODE: '+fmt('view',st.view));break}
+  case 'ael':st.ael=!st.ael;ui.aelEV=st.ael?ui.lastEx.meterEV:null;if(st.ael&&st.fmode!=='M'){doAF();ui.afShow=performance.now()+1500}toast(st.ael?'AE-L / AF-L: locked':'AE-L / AF-L: released');break;
+  case 'play':if(ui.mode==='play')ui.mode='shoot';else{ui.mode='play';ui.pi=Math.max(0,ui.shots.length-1);if(ui.shots.length)ui.cur={t:'shot',i:ui.pi}}break;
+  case 'q':ui.mode=ui.mode==='q'?'shoot':'q';break;
+  case 'ae':if(ui.mode==='play')toast('Zoom out (⊖)');else openList('meter');break;
+  case 'af':if(ui.mode==='play'){if(ui.shots.length){ui.shots.splice(ui.pi,1);ui.pi=clamp(ui.pi,0,ui.shots.length-1);drawStrip();toast('ERASED')}}else if(st.fmode==='M')toast('Manual focus: no focus point needed');else if(st.afmode==='MULTI')toast('AF MODE is MULTI: set AREA in the Q menu to pick a point');else ui.mode=ui.mode==='af'?'shoot':'af';break;
+  case 'drive':if(ui.mode==='play')toast('Zoom in (⊕)');else openList('drive');break;
+  case 'fn':if(st.fn==='dof')toast('DOF PREVIEW: this camera already shows the working aperture');else openList(st.fn);break;
+  case 'ok':if(ui.mode==='shoot'){ui.mode='menu';ui.msub=-1}else if(ui.mode==='menu'){const k=MENU[ui.mi];if(ui.msub<0)ui.msub=Math.max(0,SET[k].o.indexOf(st[k]));else{setVal(k,SET[k].o[ui.msub]);ui.msub=-1}}
+   else if(ui.mode==='list'){setVal(ui.list.k,SET[ui.list.k].o[ui.list.i]);ui.mode='shoot'}else if(ui.mode==='q'||ui.mode==='af')ui.mode='shoot';break;
+  case 'disp':if(ui.mode==='menu'){if(ui.msub>=0)ui.msub=-1;else ui.mode='shoot'}else if(['q','list','af'].includes(ui.mode))ui.mode='shoot';else if(ui.mode==='shoot'){const o=SET.disp.o;st.disp=o[(o.indexOf(st.disp)+1)%3];toast('DISPLAY: '+st.disp)}break;
+  case 'up':case 'down':case 'left':case 'right':nav(id);break}
+ refresh()}
+function halfPress(){if(!st.power)return false;if(ui.asleep){ui.asleep=false;refresh();return false}
+ if(ui.mode!=='shoot'){ui.mode='shoot';refresh();return false}
+ if(st.fmode!=='M'){doAF();ui.afShow=performance.now()+1600}refresh();return true}
+function shutter(){if(!st.power)return;if(ui.asleep){ui.asleep=false;refresh();return}if(ui.mode!=='shoot'){ui.mode='shoot';refresh();return}
+ if(st.fmode!=='M')doAF();ui.afShow=performance.now()+1200;
+ const delay=st.timer==='2 SEC'?2:st.timer==='10 SEC'?10:0;
+ if(delay){ui.count=delay;let n=delay;const tk=()=>{n--;ui.count=n;lampBlink=n>0;drawScreen();if(n>0)setTimeout(tk,1000);else capture()};lampBlink=true;drawScreen();setTimeout(tk,1000)}else capture()}
+function capture(){ui.count=0;lampBlink=false;
+ const base=P(),variants=[];const d=st.drive;
+ if(d==='CH 6fps'||d==='CL 3fps'){for(let i=0;i<4;i++)variants.push({...base,tau:base.tau+i/(d==='CH 6fps'?6:3)})}
+ else if(d==='AE BKT'){for(const e of[-1,0,1])variants.push({...base,_ev:e})}
+ else if(d==='ISO BKT'){for(const e of[-1/3,0,1/3])variants.push({...base,_ev:e})}
+ else if(d==='FILM SIM BKT'){for(const f of['PROVIA / STANDARD','Velvia / VIVID','ASTIA / SOFT'])variants.push({...base,film:f})}
+ else if(d==='DR BKT'){for(const r of['100%','200%','400%'])variants.push({...base,dr:r})}
+ else variants.push(base);
+ click();ui.black=true;drawScreen();setTimeout(()=>{ui.black=false;drawScreen()},110);
+ for(const p of variants){const ex=expo(p);if(p._ev){ex.K*=2**p._ev;ex.camEV-=p._ev;ex.ind+=p._ev}
+  const cv=mkc(W,H);render(p,ex,false,cv);let out=cv;
+  if(d==='MULTI EXP'&&ui.shots.length){const prev=ui.shots[ui.shots.length-1].cv,m=mkc(W,H),x=m.getContext('2d');x.drawImage(prev,0,0,W,H);x.globalAlpha=.5;x.drawImage(cv,0,0);out=m}
+  const asp=st.size.split(' ')[1];
+  if(d==='PANORAMA'){const m=mkc(W,Math.round(W/3)),pc=mkc(W,H),pp={...p,f:15},pex=expo(pp);render(pp,pex,false,pc);m.getContext('2d').drawImage(pc,0,(H-m.height)/2,W,m.height,0,0,W,m.height);out=m}
+  else if(asp!=='3:2'){const m=asp==='1:1'?mkc(H,H):mkc(W,Math.round(W*9/16));m.getContext('2d').drawImage(out,(W-m.width)/2,(H-m.height)/2,m.width,m.height,0,0,m.width,m.height);out=m}
+  const th=mkc(192,Math.round(192*out.height/out.width));th.getContext('2d').drawImage(out,0,0,th.width,th.height);
+  ui.shots.push({cv:out,thumb:th.toDataURL('image/jpeg',.75),p:{...p},ex,raw:p.q.includes('RAW'),movie:d==='MOVIE',focusD:p.focusD,afFail:ui.afFail,time:p.time})}
+ if(ui.shots.length>40){ui.shots.splice(0,ui.shots.length-40)}
+ ui.tau+=1.7;ui.reviewUntil=performance.now()+1300;setTimeout(drawScreen,1350);
+ ui.cur={t:'shot',i:ui.shots.length-1};drawStrip();refresh()}
+
+/* ================= analysis of a shot ================= */
+function analyze(s){const p=s.p,ex=s.ex,o=[];
+ if(s.afFail)o.push('<b>Focus missed.</b> The autofocus could not lock ('+(p.macro?'MACRO was on and the subject was far away':'there was nothing with detail under the frame, like plain sky')+'), so the photo is focused where it was before.');
+ const dd=p.focusD,what=dd<8?'the person':dd<25?'the nearby street':dd<100?'the middle distance (MASP, trees)':'the distant buildings';
+ if(p.fmode==='M')o.push(`Manual focus at <b>${fmtF(dd)}</b>: ${what} is sharp.`);else if(!s.afFail)o.push(`Focused on <b>${what}</b> (${fmtF(Math.round(dd*10)/10)}).`);
+ const bg=dof(250,dd,p.f,ex.N),fg=dof(6,dd,p.f,ex.N);
+ if(dd<8)o.push(bg>4?`Background clearly blurred: ${p.f} mm at f/${ex.N} isolates the person.`:bg>1.5?`Background a little soft. For more blur zoom to 45 mm, use the widest aperture and get closer.`:`Background almost as sharp as the person: at ${p.f} mm and f/${ex.N} everything stays in focus.`);
+ else if(fg>2)o.push('The person in front is out of focus because the camera focused farther away.');
+ const ind=ex.ind;if(Math.abs(ind)>=.6)o.push(ind>0?`<b>${ecTxt(Math.round(ind*3)/3)} brighter</b> than the camera’s meter suggests.`:`<b>${ecTxt(Math.round(ind*3)/3)} darker</b> than the camera’s meter suggests.`);
+ if(ex.t>=1)o.push(`<b>Long exposure (${fmtT(ex.t)}).</b> Moving cars turned into ghosts and their lights into trails.`);else if(ex.t>=1/60)o.push(`At ${fmtT(ex.t)} moving cars are blurred. For sharp traffic use 1/500 or faster.`);else if(ex.t<=1/500)o.push(`${fmtT(ex.t)} froze the traffic.`);
+ if(ex.shake>.5)o.push(`<b>Camera shake.</b> ${fmtT(ex.t)} is too slow to hand-hold at ${p.f} mm${p.is==='OFF'?' with the stabiliser off':''}. Use a faster shutter, raise ISO, open the aperture, or brace the camera.`);
+ if(ex.iso>=3200)o.push(`ISO ${ex.iso} adds visible grain${p.nr>0?' (noise reduction smooths it but smears detail)':''}.`);
+ if(ex.flashOn)o.push(ex.reach<4?`The flash fired, but at f/${ex.N} and ISO ${ex.iso} it reaches only about ${ex.reach.toFixed(1)} m: the person 6 m away barely got any light.`:`The flash added light to the person (reach about ${ex.reach.toFixed(1)} m).`);
+ const wb=wbGains(p);if(p.wb!=='AUTO'&&p.wb!=='CUSTOM'){const T=TIMES[p.time].k;if(wb.k<T-1500)o.push(`White balance ${p.wb==='K'?wb.k+' K':p.wb} is cooler than the light (${T} K): the photo turned blue.`);else if(wb.k>T+1500)o.push(`White balance ${p.wb==='K'?wb.k+' K':p.wb} is warmer than the light: the photo turned orange.`)}
+ if(FILMS[p.film].m)o.push(`${p.film}: black and white${s.raw?' (the RAW still holds the colour)':''}.`);
+ for(const n of ex.notes)o.push(n);
+ return o}
+
+/* ================= info panel ================= */
+const info=$('info');
+function chips(key,arr,cur,fmtf){return '<div class="row" role="group">'+arr.map((v,i)=>`<button class="chip" data-set="${key}" data-i="${i}" aria-pressed="${v===cur}">${esc(fmtf(v))}</button>`).join('')+'</div>'}
+function ctlValue(id){const c=CTL[id];if(id==='power')return st.power?'ON':'OFF';if(id==='flashbtn')return st.flashUp?'UP':'DOWN';if(!c.key)return '';
+ if(id==='cmd')return st.shut==='T'?`T time: ${st.tsec} s`:st.ap==='A'?'A (camera chooses)':'f/'+Math.max(st.ap,maxAp(st.f));
+ const v=st[c.key];return id==='shut'?(v==='A'?'A':isNaN(+v)?v:(+v===1?'1 s':'1/'+v.replace('X',''))):id==='ec'?ecTxt(v):id==='zoom'?v+' mm':id==='focus'?fmtF(v):id==='diop'?sgn(v):String(v)}
+function renderInfo(extra){const c=ui.cur;let h='';
+ if(c.t==='welcome'){h=`<h2>Start here</h2><p class="where">A guided tour in four steps</p>
+  <p><b>1.</b> Press <b>Take photo</b> (or click the shutter button on top of the model). The photo lands in the strip above with a note on what happened.</p>
+  <p><b>2.</b> Click the <b>shutter speed dial</b> on top and pick 1/15, then set the aperture (the ribbed command dial on the back, under your thumb) to <b>A</b> so the camera balances the exposure. Shoot again and look at the cars.</p>
+  <p><b>3.</b> Press <b>Q</b> on the back and try a different film simulation, or press <b>MENU/OK</b>.</p>
+  <p><b>4.</b> Click any control and this panel explains it: what it does, and what it does to your pictures.</p>
+  <p class="tip">The camera starts in aperture priority (shutter dial A, f/8), ISO AUTO, FINE+RAW: a good everyday travel setup.</p>`}
+ else if(c.t==='ctl'){const k=CTL[c.id];h=`<h2>${esc(k.n)}</h2><p class="where">${esc(k.at)}</p>`;
+  const val=ctlValue(c.id);if(val)h+=`<p class="cur">Now: ${esc(val)}</p>`;
+  if(extra)h+=`<p class="tip">${esc(extra)}</p>`;
+  if(k.k==='dial'){const arr=c.id==='cmd'&&st.shut==='T'?TSEC:k.v(),key=c.id==='cmd'&&st.shut==='T'?'tsec':k.key;
+   if(c.id==='zoom')h+=`<div class="row"><input type="range" id="zr" min="0" max="${FOC.length-1}" step="1" value="${FOC.indexOf(st.f)}" aria-label="Focal length"></div>`;
+   h+=chips(key,arr,st[key],v=>c.id==='ec'?ecTxt(v):c.id==='focus'?fmtF(v):c.id==='zoom'?v+' mm':c.id==='diop'?sgn(v):c.id==='cmd'&&st.shut!=='T'?(v==='A'?'A':'f/'+v):c.id==='cmd'?v+' s':String(v))}
+  else h+=`<div class="row"><button class="chip red" data-press="${c.id}">${c.id==='shutter'?'Take photo':k.k==='sw'?'Flip it':'Press it'}</button>${c.id==='shutter'?'<button class="chip" data-half="1">Half-press</button>':''}</div>`;
+  h+=`<h3>What it does</h3><p>${esc(k.w)}</p><h3>What it does to your photos</h3><p>${esc(k.x)}</p>${k.t?`<p class="tip">${esc(k.t)}</p>`:''}`;
+  h+=`<button class="chip ask" data-ask="Explain the ${esc(k.n)} on my X-E1: when should I change it, and what will happen to my photos?">Ask Claude about this</button>`}
+ else if(c.t==='set'){const s=SET[c.k],hv=c.hv!==undefined?c.hv:st[c.k];h=`<h2>${esc(s.l)}</h2><p class="where">${c.k==='meter'?'AE button, or Q menu':c.k==='drive'?'DRIVE button':c.k==='flash'?'Selector ▶, Q menu or shooting menu':MENU.includes(c.k)?'MENU/OK'+(QI.includes(c.k)?' and the Q menu':''):'Q menu'}</p>
+  <p class="cur">Now: ${esc(fmt(c.k,st[c.k]))}</p>${chips(c.k,s.o,st[c.k],v=>fmt(c.k,v))}
+  ${s.od&&s.od[String(hv)]?`<div class="od"><b>${esc(fmt(c.k,hv))}:</b> ${esc(s.od[String(hv)])}</div>`:''}
+  <h3>What it does</h3><p>${esc(s.w)}</p><h3>What it does to your photos</h3><p>${esc(s.x)}</p>
+  <button class="chip ask" data-ask="On my X-E1, what does the ${esc(s.l)} setting do and which option should I use for travel photos?">Ask Claude about this</button>`}
+ else if(c.t==='shot'){const s=ui.shots[c.i];if(!s){ui.cur={t:'welcome'};return renderInfo()}
+  const p=s.p,ex=s.ex;h=`<h2>Photo ${c.i+1}</h2><p class="where">${TIMES[s.time].n} · ${p.f} mm · ${ex.mode} mode · ${fmtT(ex.t)} · f/${Math.round(ex.N*10)/10} · ISO ${ex.iso} · ${esc(p.film)} · ${esc(p.q)}</p>
+  <h3>What happened</h3><ul>${analyze(s).map(x=>`<li>${x}</li>`).join('')}</ul>`;
+  if(s.raw)h+=`<h3>RAW conversion</h3><p>This shot has a RAW file, so you can develop it again with another look, as in the camera’s Playback → RAW CONVERSION. Pick a film simulation:</p><div class="row">${Object.keys(FILMS).map(f=>`<button class="chip" data-raw="${esc(f)}" aria-pressed="${f===p.film}">${esc(f)}</button>`).join('')}</div>
+   <p class="sym" style="margin-top:8px">White balance:</p><div class="row">${['AUTO','DAYLIGHT','SHADE','INCANDESCENT','CUSTOM'].map(w=>`<button class="chip" data-rawwb="${w}" aria-pressed="${w===p.wb}">${w}</button>`).join('')}</div>`;
+  else h+=`<p class="tip">JPEG only: the film simulation and white balance are baked in. Shoot FINE+RAW to be able to change them later.</p>`;
+  h+=`<div class="row" style="margin-top:12px"><button class="chip" data-ask="I took a photo with ${esc(ex.mode)} mode, ${fmtT(ex.t)}, f/${Math.round(ex.N*10)/10}, ISO ${ex.iso}, ${esc(p.film)}, at ${TIMES[s.time].n}. ${esc(analyze(s).join(' ').replace(/<[^>]+>/g,''))} How could I make it better?">Ask Claude how to improve it</button></div>`}
+ else if(c.t==='recipe'){const r=RECIPES[c.i];h=`<h2>${esc(r.n)}</h2><p class="where">Recipe applied: ${esc(TIMES[r.time].n)}</p><p>${esc(r.w)}</p><div class="row"><button class="chip red" data-press="shutter">Take photo</button></div>`}
+ info.innerHTML=h}
+info.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.set){const k=b.dataset.set,arr=k==='tsec'?TSEC:SET[k]?SET[k].o:(Object.values(CTL).find(c=>c.key===k)||{v:()=>[]}).v(),v=arr[+b.dataset.i];
+  if(k==='f'&&!st.power){renderInfo('The power zoom only moves when the camera is on.');return}
+  if(k==='mf'&&st.fmode!=='M'){setVal('fmode','M')}
+  if(ui.cur.t==='set')ui.cur.hv=v;setVal(k,v)}
+ else if(b.dataset.press){onCtl(b.dataset.press,1,true)}
+ else if(b.dataset.half){halfPress()}
+ else if(b.dataset.ask){openChat(b.dataset.ask)}
+ else if(b.dataset.raw||b.dataset.rawwb){const s=ui.shots[ui.cur.i];if(!s)return;const p={...s.p};if(b.dataset.raw)p.film=b.dataset.raw;else p.wb=b.dataset.rawwb;const cv=mkc(W,H);render(p,s.ex,false,cv);
+  let out=cv;if(s.cv.width!==W||s.cv.height!==H){out=mkc(s.cv.width,s.cv.height);out.getContext('2d').drawImage(cv,(W-out.width)/2,(H-out.height)/2,out.width,out.height,0,0,out.width,out.height)}
+  s.cv=out;s.p=p;const th=mkc(192,Math.round(192*out.height/out.width));th.getContext('2d').drawImage(out,0,0,th.width,th.height);s.thumb=th.toDataURL('image/jpeg',.75);ui.mode='play';ui.pi=ui.cur.i;drawStrip();refresh()}});
+info.addEventListener('input',e=>{if(e.target.id==='zr'){if(!st.power)return;st.f=FOC[+e.target.value];doAF(true);const c=info.querySelector('.cur');if(c)c.textContent='Now: '+st.f+' mm';refresh(true)}});
+
+/* ================= recipes & trouble ================= */
+const RECIPES=[
+ {n:'Sunny street',time:'day',s:{shut:'A',ap:8,iso:'AUTO',ec:0,film:'PROVIA / STANDARD',dr:'AUTO',fmode:'S',afmode:'AREA',afx:2,afy:3,meter:'MULTI',f:21,flashUp:false,wb:'AUTO',tripod:false,drive:'S',timer:'OFF',is:'CONTINUOUS'},w:'Aperture priority at f/8 keeps the whole avenue sharp, and ISO AUTO stays low in bright light. The old rule “f/8 and be there”. Focus on the middle distance.'},
+ {n:'Golden-hour portrait',time:'golden',s:{shut:'A',ap:3.5,f:45,iso:'AUTO',ec:1/3,film:'ASTIA / SOFT',wb:'DAYLIGHT',dr:'200%',meter:'SPOT',afmode:'AREA',afx:5,afy:5,afsize:1,fmode:'S',flashUp:false,tripod:false,drive:'S',timer:'OFF'},w:'Zoom to 45 mm and use the widest aperture (f/5.6 at 45 mm) to soften the background. Spot metering on the face stops the bright sky from darkening her. Daylight WB keeps the warm sunset glow; DR 200% holds the sky; ASTIA flatters skin.'},
+ {n:'Freeze the traffic',time:'day',s:{shut:'1000',ap:'A',iso:'AUTO',ec:0,f:30,fmode:'C',afmode:'AREA',meter:'MULTI',tripod:false,drive:'CH 6fps',film:'Velvia / VIVID',timer:'OFF'},w:'Shutter priority at 1/1000 freezes buses and cyclists; the camera opens the aperture and raises ISO as needed. Continuous AF (C) and a 6 fps burst give you several chances.'},
+ {n:'Night light trails',time:'night',s:{shut:'T',tsec:4,ap:16,iso:200,f:15,tripod:true,is:'OFF',timer:'2 SEC',q:'FINE+RAW',dr:'100%',flashUp:false,fmode:'M',mf:40,ec:0,drive:'S',film:'PROVIA / STANDARD',wb:'AUTO'},w:'Tripod or a wall. T at 4 seconds, f/16, ISO 200: cars disappear and their lights become streaks. 2-second self-timer so your finger doesn’t shake the camera; stabiliser OFF on a tripod; manual focus on the far buildings because autofocus struggles in the dark.'},
+ {n:'Handheld at night',time:'night',s:{shut:'A',ap:3.5,f:15,iso:'AUTO',isoMax:6400,is:'CONTINUOUS',tripod:false,ec:-1/3,nr:0,fmode:'S',afmode:'AREA',afx:4,afy:4,timer:'OFF',drive:'S',flashUp:false,dr:'AUTO'},w:'Widest angle and widest aperture, ISO AUTO up to 6400, stabiliser on. −1/3 keeps the street lamps from burning out. Some grain is far better than a blurry photo.'},
+ {n:'Black-and-white street',time:'day',s:{film:'MONOCHROME + R',sh:1,ht:1,shut:'A',ap:8,iso:'AUTO',q:'FINE+RAW',f:18,ec:0,drive:'S'},w:'MONOCHROME + R darkens the blue sky and adds drama; a harder shadow tone gives punch. With FINE+RAW the RAW keeps the colour in case you change your mind.'}];
+const TROUBLE=[
+ {n:'VIEW MODE is LCD ONLY',sym:'Viewfinder completely black; the back screen works.',set:{view:'LCD',look:'EVF',block:false,power:true},fix:{view:'EYE'},how:'Press VIEW MODE (top of the back, right of the ⚡ flash button) until EYE SENSOR appears. This is the most common cause.'},
+ {n:'Eye sensor covered',sym:'The back screen goes black on its own and the viewfinder turns on.',set:{view:'EYE',block:true,look:'LCD',power:true},fix:{block:false},how:'The small sensor beside the eyepiece thinks your face is there. Move the strap, your thumb or jacket away from it and wipe it. Or set VIEW MODE to LCD ONLY while you work on the back screen.'},
+ {n:'Diopter knocked',sym:'Viewfinder blurry, photos sharp.',set:{view:'EYE',look:'EVF',diop:-4,block:false,power:true},fix:{diop:0},how:'While looking through the viewfinder, turn the tiny wheel beside the eyepiece until the text is crisp.'},
+ {n:'Manual exposure far too dark',sym:'Viewfinder almost black, in M mode.',set:{shut:'4000',ap:22,iso:200,time:'blue',view:'EYE',look:'EVF',prevM:true,block:false,power:true,diop:0},fix:{shut:'A',ap:8,iso:'AUTO'},how:'With PREVIEW EXP. IN MANUAL MODE on, the viewfinder shows how dark the photo will be. Open the aperture, slow the shutter or raise ISO, or set the shutter dial to A.'},
+ {n:'Camera fell asleep',sym:'Both displays black, but the switch is ON.',set:{asleep:true,power:true},fix:{asleep:false},how:'AUTO POWER OFF switched the camera off to save battery. Half-press the shutter to wake it, or switch it off and on.'},
+ {n:'Screen brightness too high',sym:'Photos look darker on the computer than on the camera.',set:{bri:2,look:'LCD',view:'EYE',block:false,power:true},fix:{bri:0},how:'EVF/LCD BRIGHTNESS changes only the display, never the photo. Set it to 0 and judge exposure with the histogram (DISP → CUSTOM).'}];
+function applyObj(o,reset){if(reset){Object.assign(st,{view:'EYE',look:'LCD',block:false,power:true,diop:0,bri:0});ui.asleep=false}for(const k in o){if(k==='asleep')ui.asleep=o[k];else st[k]=o[k]}ui.mode='shoot';ui.aelEV=null;st.ael=false;doAF(true);refresh()}
+$('reclist').innerHTML=RECIPES.map((r,i)=>`<div class="card"><h3>${esc(r.n)}</h3><p class="sym">${esc(TIMES[r.time].n)}</p><p>${esc(r.w)}</p><div class="row"><button class="chip red" data-rec="${i}">Set up the camera</button></div></div>`).join('');
+$('trlist').innerHTML=TROUBLE.map((r,i)=>`<div class="card"><h3>${esc(r.n)}</h3><p class="sym">${esc(r.sym)}</p><p>${esc(r.how)}</p><div class="row"><button class="chip" data-tr="${i}">Show me</button><button class="chip red" data-fix="${i}">Fix it</button></div></div>`).join('');
+$('reclist').addEventListener('click',e=>{const b=e.target.closest('[data-rec]');if(!b)return;const r=RECIPES[+b.dataset.rec];applyObj({...r.s,time:r.time},true);ui.cur={t:'recipe',i:+b.dataset.rec};renderInfo();$('side').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
+$('trlist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tr){applyObj(TROUBLE[+b.dataset.tr].set);ui.cur={t:'ctl',id:['view','view','diop','cmd','shutter','view'][+b.dataset.tr]};renderInfo();$('side').scrollIntoView({behavior:'smooth'})}else if(b.dataset.fix){applyObj(TROUBLE[+b.dataset.fix].fix);toast('Fixed')}});
+
+/* ================= controls list ================= */
+function drawCtlList(){$('ctllist').innerHTML=GROUPS.map(([g,ids])=>`<div class="ctlgroup"><h3>${g}</h3><div class="ctlbtns">${ids.map(id=>`<button data-ctl="${id}" aria-pressed="${ui.cur.t==='ctl'&&ui.cur.id===id}">${esc(CTL[id].n)}<small>${esc(ctlValue(id)||CTL[id].at.split('·')[0].trim())}</small></button>`).join('')}</div></div>`).join('')}
+$('ctllist').addEventListener('click',e=>{const b=e.target.closest('[data-ctl]');if(!b)return;ui.cur={t:'ctl',id:b.dataset.ctl};renderInfo();drawCtlList();sel3D(b.dataset.ctl);$('side').scrollIntoView({behavior:'smooth',block:'start'})});
+
+/* ================= strip ================= */
+function drawStrip(){$('strip').innerHTML=ui.shots.map((s,i)=>`<button role="listitem" data-shot="${i}" aria-pressed="${ui.cur.t==='shot'&&ui.cur.i===i}" aria-label="Photo ${i+1}"><img src="${s.thumb}" alt=""><i>${s.raw?'RAW ':''}${i+1}</i></button>`).join('');const last=$('strip').lastElementChild;if(last)last.scrollIntoView({block:'nearest',inline:'end'})}
+$('strip').addEventListener('click',e=>{const b=e.target.closest('[data-shot]');if(!b)return;const i=+b.dataset.shot;ui.cur={t:'shot',i};if(st.power){ui.mode='play';ui.pi=i}drawStrip();refresh()});
+
+/* ================= scene controls ================= */
+$('scene').insertAdjacentHTML('beforeend',Object.entries(TIMES).map(([k,v])=>`<button class="chip" data-time="${k}">${v.n}</button>`).join(''));
+$('scene').addEventListener('click',e=>{const b=e.target.closest('[data-time]');if(!b)return;st.time=b.dataset.time;ui.aelEV=null;st.ael=false;doAF(true);refresh()});
+$('tripod').onclick=()=>{st.tripod=!st.tripod;refresh()};
+$('lookLCD').onclick=()=>{st.look='LCD';refresh()};$('lookEVF').onclick=()=>{st.look='EVF';refresh()};
+$('shootBtn').onclick=()=>onCtl('shutter',1,true);$('halfBtn').onclick=()=>halfPress();
+SC.addEventListener('click',e=>{const r=SC.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
+ if(ui.mode==='q'){const cw=(W-100)/4,i=Math.floor((x-50)/cw),j=Math.floor((y-60)/96);if(i>=0&&i<4&&j>=0&&j<4){const qi=j*4+i;if(qi===ui.qi){const k=QI[qi],o=SET[k].o;setVal(k,o[(o.indexOf(st[k])+1)%o.length]);return}ui.qi=qi;refresh()}}
+ else if(ui.mode==='menu'){if(ui.msub>=0){const k=MENU[ui.mi],o=SET[k].o,rows2=Math.min(o.length,9),s2=clamp(ui.msub-4,0,o.length-rows2),r2=Math.floor((y-98)/44);if(x>W*.5&&r2>=0&&r2<rows2){ui.msub=s2+r2;press('ok',1)}else ui.msub=-1;refresh();return}
+  const start=clamp(ui.mi-4,0,MENU.length-9),r2=Math.floor((y-96)/48);if(r2>=0&&r2<9){const i=start+r2;if(i===ui.mi)press('ok',1);else{ui.mi=i;refresh()}}}
+ else if(ui.mode==='list'){const o=SET[ui.list.k].o,rows=Math.min(o.length,10),s=clamp(ui.list.i-5,0,o.length-rows),r2=Math.floor((y-108)/42);if(x>W-340&&r2>=0&&r2<rows){ui.list.i=s+r2;press('ok',1)}else{ui.mode='shoot';refresh()}}
+ else if(ui.mode==='shoot'&&st.power&&st.fmode!=='M'&&st.afmode==='AREA'){const i=Math.floor((x-W*.12)/(W*.76/7)),j=Math.floor((y-H*.12)/(H*.76/7));if(i>=0&&i<7&&j>=0&&j<7){st.afx=i;st.afy=j;doAF();ui.afShow=performance.now()+1500;refresh()}}});
+
+/* ================= exposure triangle ================= */
+function drawTri(ex){const pos=(v,a,b)=>clamp((log2(v)-log2(a))/(log2(b)-log2(a))*100,0,100);
+ $('tri').innerHTML=[
+  ['Aperture','f/'+Math.round(ex.N*10)/10,pos(ex.N,3.5,22),'f/3.5 · more light · blurry background','f/22 · less light · everything sharp'],
+  ['Shutter speed',fmtT(ex.t),100-pos(ex.t,1/4000,30),'30 s · more light · motion blur','1/4000 · less light · frozen motion'],
+  ['ISO',String(ex.iso),pos(ex.iso,100,25600),'100 · clean, needs light','25600 · bright, grainy']].map(([n,v,p,a,b])=>`<div><div class="lab"><span>${n}</span><span>${esc(v)}</span></div><div class="bar"><b style="left:${p}%"></b></div><div class="ends"><span>${a}</span><span>${b}</span></div></div>`).join('')+
+  `<p class="sym">${ex.mode==='P'?'Program: the camera chose aperture and shutter.':ex.mode==='A'?'Aperture priority: you chose the aperture, the camera chose the shutter.':ex.mode==='S'?'Shutter priority: you chose the shutter, the camera chose the aperture.':'Manual: you chose both. The meter says '+(Math.abs(ex.ind)<.4?'correct exposure':ex.ind>0?ecTxt(Math.round(ex.ind*3)/3)+' too bright':ecTxt(Math.round(ex.ind*3)/3)+' too dark')+'.'}</p>`}
+
+/* ================= refresh ================= */
+function refresh(noInfo){
+ if(ui.mode==='menu')ui.cur={t:'set',k:MENU[ui.mi],hv:ui.msub>=0?SET[MENU[ui.mi]].o[ui.msub]:undefined};
+ else if(ui.mode==='q')ui.cur={t:'set',k:QI[ui.qi]};
+ else if(ui.mode==='list')ui.cur={t:'set',k:ui.list.k,hv:SET[ui.list.k].o[ui.list.i]};
+ if(!noInfo)renderInfo();drawCtlList();sync3D();requestRender();save();
+ for(const b of document.querySelectorAll('[data-time]'))b.setAttribute('aria-pressed',b.dataset.time===st.time);
+ $('tripod').setAttribute('aria-pressed',st.tripod);$('lookLCD').setAttribute('aria-pressed',st.look==='LCD');$('lookEVF').setAttribute('aria-pressed',st.look==='EVF')}
+function onCtl(id,dir,fromHtml){ui.cur={t:'ctl',id};if(CTL[id].k==='dial'||id==='fsw')press(id,dir);else press(id,dir);if(!['menu','q','list'].includes(ui.mode)&&!(id==='shutter'||id==='play'&&ui.mode==='play')){ui.cur={t:'ctl',id}}if(id==='shutter'&&ui.shots.length&&ui.cur.t!=='shot'){}renderInfo();drawCtlList()}
+
+/* ================= 3D ================= */
+const pressT={};let cmdAngle=0,lampBlink=false,sync3D=()=>{},sel3D=()=>{};
+function init3D(){
+ if(!window.THREE){$('load').textContent='The 3D model could not load. Use the controls list below.';return}
+ const T3=THREE,cv=$('gl'),R=new T3.WebGLRenderer({canvas:cv,antialias:true,alpha:true});R.setPixelRatio(Math.min(2,devicePixelRatio||1));R.outputEncoding=T3.sRGBEncoding;
+ R.toneMapping=T3.ACESFilmicToneMapping;R.toneMappingExposure=1.25;
+ const scene=new T3.Scene(),cam=new T3.PerspectiveCamera(30,1,1,500);
+ scene.add(new T3.HemisphereLight(0xffffff,0x2a2a30,.55));const d1=new T3.DirectionalLight(0xffffff,1.5);d1.position.set(12,26,20);scene.add(d1);const d2=new T3.DirectionalLight(0xffd8b0,.7);d2.position.set(-20,6,-14);scene.add(d2);const d3=new T3.DirectionalLight(0xdfe8ff,.55);d3.position.set(-8,4,30);scene.add(d3);const d4=new T3.DirectionalLight(0xffffff,.5);d4.position.set(6,-10,-25);scene.add(d4);
+ const tex=(w,h,fn)=>{const c=mkc(w,h),x=c.getContext('2d');fn(x,w,h);const t=new T3.CanvasTexture(c);t.encoding=T3.sRGBEncoding;t.anisotropy=8;return t};
+ const silver=new T3.MeshStandardMaterial({color:0x1d1d1f,metalness:.55,roughness:.34}),metal=silver,chrome=new T3.MeshStandardMaterial({color:0x2c2c2e,metalness:.6,roughness:.28});
+ const noise=tex(256,256,(x,w,h)=>{const id=x.createImageData(w,h);for(let i=0;i<id.data.length;i+=4){const v=100+Math.random()*120;id.data[i]=id.data[i+1]=id.data[i+2]=v;id.data[i+3]=255}x.putImageData(id,0,0)});noise.wrapS=noise.wrapT=T3.RepeatWrapping;noise.repeat.set(3,2);
+ const leather=new T3.MeshStandardMaterial({color:0x0f0f10,roughness:.9,metalness:0,bumpMap:noise,bumpScale:.04});
+ const black=new T3.MeshStandardMaterial({color:0x161617,roughness:.5,metalness:0}),rubber=new T3.MeshStandardMaterial({color:0x0d0d0e,roughness:.95});
+ const knurl=tex(128,16,(x,w,h)=>{x.fillStyle='#2a2a2c';x.fillRect(0,0,w,h);for(let i=0;i<w;i+=4){x.fillStyle='#0c0c0d';x.fillRect(i,0,2,h)}});knurl.wrapS=T3.RepeatWrapping;knurl.repeat.set(14,1);
+ const knurlS=tex(128,16,(x,w,h)=>{x.fillStyle='#c8c8c6';x.fillRect(0,0,w,h);for(let i=0;i<w;i+=4){x.fillStyle='#6a6a6a';x.fillRect(i,0,2,h)}});knurlS.wrapS=T3.RepeatWrapping;knurlS.repeat.set(18,1);
+ const knurlMat=new T3.MeshStandardMaterial({map:knurl,roughness:.5,metalness:.3}),knurlSil=new T3.MeshStandardMaterial({map:knurlS,roughness:.4,metalness:.4});
+ const body=new T3.Group();scene.add(body);
+ function rshape(w,h,rt,rb){const s=new T3.Shape(),x=-w/2,y=-h/2;s.moveTo(x+rb,y);s.lineTo(x+w-rb,y);if(rb)s.quadraticCurveTo(x+w,y,x+w,y+rb);s.lineTo(x+w,y+h-rt);if(rt)s.quadraticCurveTo(x+w,y+h,x+w-rt,y+h);s.lineTo(x+rt,y+h);if(rt)s.quadraticCurveTo(x,y+h,x,y+h-rt);s.lineTo(x,y+rb);if(rb)s.quadraticCurveTo(x,y,x+rb,y);return s}
+ const ext=(w,h,d,rt,rb,mat,bev=.12)=>{const g=new T3.ExtrudeGeometry(rshape(w,h,rt,rb),{depth:d,bevelEnabled:true,bevelThickness:bev,bevelSize:bev*.8,bevelSegments:3,curveSegments:10});g.translate(0,0,-d/2);return new T3.Mesh(g,mat)};
+ const lower=ext(12.9,5.4,3,0,.7,leather);lower.position.y=-1.05;body.add(lower);
+ const top=ext(12.9,2.1,3,.55,0,silver);top.position.y=2.7;body.add(top);
+ const grip=ext(2.2,5,.6,.5,.5,leather,.15);grip.position.set(5.0,-1.1,-1.95);body.add(grip);
+ const picks=[],hl={};
+ function reg(obj,id){obj.traverse(m=>{if(m.isMesh){m.userData.ctl=id;picks.push(m);(hl[id]=hl[id]||[]).push(m);if(m.material){m.material=Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone()}}});obj.userData.ctl=id}
+ const label=(text,w,h,{size=40,color='#f2f2f2',weight=700,align='center'}={})=>{const pw=Math.round(128*w/h)*2,ph=256;const t=tex(pw,ph,(x)=>{x.fillStyle=color;x.textAlign=align;x.textBaseline='middle';const lines=text.split('\n');x.font=`${weight} ${size*2.6}px "Barlow Condensed",sans-serif`;lines.forEach((l,i)=>x.fillText(l,align==='center'?pw/2:8,ph/2+(i-(lines.length-1)/2)*size*2.7))});return new T3.Mesh(new T3.PlaneGeometry(w,h),new T3.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}))};
+ const ZB=1.62,YT=3.85;
+ // dials
+ function dial(vals,lab,col,step,r,h,mat,aIdx){const g=new T3.Group(),m=new T3.Mesh(new T3.CylinderGeometry(r,r,h,64),[mat,new T3.MeshStandardMaterial({color:0x141415,roughness:.5,metalness:.3}),black]);g.add(m);
+  const t=tex(512,512,(x)=>{x.fillStyle='#141415';x.beginPath();x.arc(256,256,256,0,7);x.fill();x.strokeStyle='#333';x.lineWidth=6;x.beginPath();x.arc(256,256,110,0,7);x.stroke();x.textAlign='center';x.textBaseline='middle';
+   vals.forEach((v,k)=>{const a=Math.PI/2+k*step;x.save();x.translate(256+188*Math.cos(a),256+188*Math.sin(a));x.rotate(a-Math.PI/2);x.fillStyle=col(v);const s=lab(v);x.font=`700 ${s.length>3?40:48}px "Barlow Condensed"`;x.fillText(s,0,0);x.restore()})});
+  const c=new T3.Mesh(new T3.CircleGeometry(r*.98,64),new T3.MeshStandardMaterial({map:t,roughness:.45,metalness:.2}));c.rotation.x=-Math.PI/2;c.position.y=h/2+.005;g.add(c);g.userData.step=step;g.userData.aIdx=aIdx;return g}
+ const shD=dial(SHUT,v=>v,v=>v==='A'?'#ff5a4e':v==='180X'?'#ffd34a':'#f4f4f4',2*Math.PI/19,1.05,.7,knurlMat,Math.PI/2);shD.position.set(2.6,YT+.35,.45);body.add(shD);reg(shD,'shut');
+ const ecD=dial(EC,v=>Math.abs(v)<.01?'0':Math.abs(v-Math.round(v))<.01?(v>0?'+':'−')+Math.abs(Math.round(v)):'·',v=>Math.abs(v)<.01?'#ffd34a':'#f4f4f4',2*Math.PI/16,.95,.64,knurlMat,Math.PI);ecD.position.set(5.5,YT+.32,.95);body.add(ecD);reg(ecD,'ec');
+ const mk=(w,h,d,mat,x,y,z)=>{const m=new T3.Mesh(new T3.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);body.add(m);return m};
+ const white=new T3.MeshBasicMaterial({color:0xffffff});mk(.08,.02,.22,white,2.6,YT+.01,1.62);mk(.22,.02,.08,white,4.42,YT+.01,.95);
+ const pw=new T3.Group();const ring=new T3.Mesh(new T3.CylinderGeometry(.78,.82,.16,48),silver);pw.add(ring);const tab=new T3.Mesh(new T3.BoxGeometry(.5,.12,.35),silver);tab.position.set(-.85,0,-.2);pw.add(tab);pw.position.set(4.05,YT+.08,-.55);body.add(pw);reg(pw,'power');
+ const sb=new T3.Group();const sbm=new T3.Mesh(new T3.CylinderGeometry(.42,.44,.34,48),chrome);sb.add(sbm);const th=new T3.Mesh(new T3.CylinderGeometry(.13,.13,.02,24),black);th.position.y=.18;sb.add(th);sb.position.set(4.05,YT+.33,-.55);body.add(sb);reg(sb,'shutter');
+ const onl=label('OFF   ON',1.4,.3,{size:30});onl.rotation.x=-Math.PI/2;onl.position.set(4.05,YT+.011,-1.45);body.add(onl);
+ const fnb=new T3.Group();fnb.add(new T3.Mesh(new T3.CylinderGeometry(.3,.3,.18,32),black));const fnl=label('Fn',.5,.3,{size:40});fnl.rotation.set(-Math.PI/2,0,0);fnl.position.y=.095;fnb.add(fnl);fnb.position.set(5.2,YT+.09,-1.15);body.add(fnb);reg(fnb,'fn');
+ const shoe=mk(1.9,.08,1.8,chrome,.4,YT+.04,0);mk(1.5,.02,1.5,black,.4,YT+.09,0);
+ const flash=new T3.Group(),fbody=ext(2.4,1.5,.45,.25,.25,black,.06);fbody.rotation.x=-Math.PI/2;fbody.position.set(0,-.18,-.8);flash.add(fbody);const fw=new T3.Mesh(new T3.PlaneGeometry(1.9,.32),new T3.MeshStandardMaterial({color:0xe8e8e0,roughness:.2,emissive:0x000000}));fw.position.set(0,-.18,-1.62);fw.rotation.y=Math.PI;flash.add(fw);
+ flash.position.set(-4.4,YT,.05);body.add(flash);
+ const xl=label('X-E1',1.6,.5,{size:46,color:'#e9e9e9'});xl.position.set(-4.6,2.9,-ZB-.01);xl.rotation.y=Math.PI;body.add(xl);
+ // back (layout traced from the owner's photo of a black X-E1)
+ const bez=mk(7.75,5.05,.1,black,-1.42,-1.2,ZB+.03);
+ const lcdTx=new T3.CanvasTexture(lcdC);lcdTx.encoding=T3.sRGBEncoding;lcdTex=lcdTx;const lcd=new T3.Mesh(new T3.PlaneGeometry(6.0,4.0),new T3.MeshBasicMaterial({map:lcdTx,toneMapped:false}));lcd.position.set(-1.45,-1.25,ZB+.09);body.add(lcd);
+ const eye=ext(2.9,2.15,.75,.6,.6,rubber,.1);eye.position.set(-4.75,2.55,ZB+.42);body.add(eye);
+ const evfMat=new T3.MeshStandardMaterial({color:0x05070c,metalness:.2,roughness:.1,emissive:0x000000});const evfG=new T3.Mesh(new T3.PlaneGeometry(1.45,1.1),evfMat);evfG.position.set(-5.0,2.6,ZB+.9);body.add(evfG);
+ const sens=new T3.Mesh(new T3.PlaneGeometry(.42,.75),new T3.MeshStandardMaterial({color:0x101014,metalness:.5,roughness:.15}));sens.position.set(-3.72,2.5,ZB+.9);body.add(sens);
+ const dio=new T3.Mesh(new T3.CylinderGeometry(.3,.3,.2,32),knurlMat);dio.rotation.z=Math.PI/2;dio.position.set(-6.3,2.55,ZB+.42);body.add(dio);reg(dio,'diop');
+ function bbtn(id,x,y,r,text,lsz=30,z=ZB+.09){const g=new T3.Group(),c=new T3.Mesh(new T3.CylinderGeometry(r,r,.18,36),black);c.rotation.x=Math.PI/2;g.add(c);if(text){const l=label(text,r*1.95,r*1.7,{size:lsz});l.position.z=.1;g.add(l)}g.position.set(x,y,z);body.add(g);reg(g,id);return g}
+ const icon=(fn,s=.42)=>new T3.Mesh(new T3.PlaneGeometry(s,s),new T3.MeshBasicMaterial({map:tex(64,64,x=>{x.fillStyle=x.strokeStyle='#eee';x.lineWidth=5;fn(x)}),transparent:true,depthWrite:false}));
+ function pill(id,x,y,w,h,text,lsz=34,ic){const g=new T3.Group(),m=ext(w,h,.1,h*.42,h*.42,black,.04);m.position.z=.06;g.add(m);if(text){const l=label(text,w*.95,h*.9,{size:lsz});l.position.z=.17;g.add(l)}if(ic){const i=icon(ic,h*.8);i.position.z=.17;g.add(i)}g.position.set(x,y,ZB+.02);body.add(g);reg(g,id);return g}
+ const bolt=x=>{x.beginPath();x.moveTo(38,6);x.lineTo(18,36);x.lineTo(31,36);x.lineTo(24,58);x.lineTo(46,26);x.lineTo(33,26);x.closePath();x.fill()};
+ pill('flashbtn',-1.7,2.37,.95,.55,'',34,bolt);
+ pill('view',1.5,2.37,.95,.55,'VIEW\nMODE',52);
+ mk(.55,.5,.45,metal,3.6,2.6,ZB+.15);
+ const cmd=new T3.Mesh(new T3.CylinderGeometry(.62,.62,.36,48),[knurlMat,black,black]);cmd.position.set(3.6,1.85,ZB-.12);body.add(cmd);reg(cmd,'cmd');
+ const rest=ext(1.55,3.2,.2,.45,.45,leather,.06);rest.position.set(5.65,1.6,ZB+.1);body.add(rest);const ZR=ZB+.36;
+ const led=new T3.Mesh(new T3.CircleGeometry(.07,16),new T3.MeshStandardMaterial({color:0x2a2a2a,roughness:.2}));led.position.set(5.6,2.05,ZR-.09);body.add(led);
+ bbtn('ael',6.0,1.55,.34,'AE-L\nAF-L',42,ZR);bbtn('q',5.9,.38,.3,'Q',64,ZR);
+ const pl=x=>{x.lineWidth=4;x.strokeRect(10,14,44,36);x.beginPath();x.moveTo(26,22);x.lineTo(42,32);x.lineTo(26,42);x.fill()};
+ pill('play',-5.8,.38,.85,.58,'',34,pl);pill('drive',-5.8,-.77,.85,.58,'DRIVE',50);pill('ae',-5.8,-1.92,.85,.58,'AE',56);pill('af',-5.8,-3.05,.85,.58,'AF',56);
+ const mag=(m)=>x=>{x.beginPath();x.arc(28,28,15,0,7);x.stroke();x.beginPath();x.moveTo(39,39);x.lineTo(54,54);x.stroke();x.lineWidth=4;x.beginPath();x.moveTo(20,28);x.lineTo(36,28);if(m)x.moveTo(28,20),x.lineTo(28,36);x.stroke()};
+ const trash=x=>{x.lineWidth=4;x.strokeRect(20,20,24,34);x.beginPath();x.moveTo(14,16);x.lineTo(50,16);x.moveTo(27,11);x.lineTo(37,11);x.moveTo(28,26);x.lineTo(28,48);x.moveTo(36,26);x.lineTo(36,48);x.stroke()};
+ [[mag(1),-.77],[mag(0),-1.92],[trash,-3.05]].forEach(([f,y])=>{const i=icon(f,.36);i.position.set(-4.9,y,ZB+.09);body.add(i)});
+ const SX=3.8,SY=-1.33;
+ const selBase=new T3.Mesh(new T3.CylinderGeometry(1.18,1.18,.08,48),new T3.MeshStandardMaterial({color:0x202022,roughness:.5}));selBase.rotation.x=Math.PI/2;selBase.position.set(SX,SY,ZB+.04);body.add(selBase);
+ const arrow=(id,dx,dy,rot)=>{const g=new T3.Group(),m=new T3.Mesh(new T3.BoxGeometry(.58,.34,.14),black);g.add(m);const t=tex(64,64,x=>{x.fillStyle='#ddd';x.beginPath();x.moveTo(32,18);x.lineTo(42,36);x.lineTo(22,36);x.fill()}),a=new T3.Mesh(new T3.PlaneGeometry(.3,.3),new T3.MeshBasicMaterial({map:t,transparent:true}));a.position.z=.08;g.add(a);g.rotation.z=rot;g.position.set(SX+dx,SY+dy,ZB+.13);body.add(g);reg(g,id)};
+ arrow('up',0,.76,0);arrow('down',0,-.76,Math.PI);arrow('left',-.76,0,Math.PI/2);arrow('right',.76,0,-Math.PI/2);
+ bbtn('ok',SX,SY,.44,'MENU\nOK',40);bbtn('disp',3.13,-3.05,.38,'DISP\nBACK',38);
+ const ml=label('MACRO',1.1,.34,{size:48,color:'#e6e6e6'});ml.position.set(SX,SY+1.3,ZB+.02);body.add(ml);
+ const mij=label('MADE IN JAPAN',1.4,.16,{size:26,color:'#cfcfcf'});mij.position.set(3.3,-3.6,ZB+.01);body.add(mij);
+ // front: focus switch, lamp
+ const fs=new T3.Group(),fsd=new T3.Mesh(new T3.CylinderGeometry(.42,.42,.14,32),black);fsd.rotation.x=Math.PI/2;fs.add(fsd);const lev=new T3.Mesh(new T3.BoxGeometry(.18,.5,.16),silver);lev.position.set(0,.38,0);fs.add(lev);fs.position.set(-5.35,-2.3,-ZB-.08);body.add(fs);reg(fs,'fsw');
+ const fsl=label('C',.25,.25,{size:40});fsl.position.set(-5.35,-1.55,-ZB-.01);fsl.rotation.y=Math.PI;body.add(fsl);const fsl2=label('S',.25,.25,{size:40});fsl2.position.set(-4.75,-1.75,-ZB-.01);fsl2.rotation.y=Math.PI;body.add(fsl2);const fsl3=label('M',.25,.25,{size:40});fsl3.position.set(-5.95,-1.75,-ZB-.01);fsl3.rotation.y=Math.PI;body.add(fsl3);
+ const lampMat=new T3.MeshStandardMaterial({color:0x331a0a,emissive:0x000000,roughness:.2});const lamp=new T3.Mesh(new T3.CircleGeometry(.18,20),lampMat);lamp.position.set(4.6,2.75,-ZB-.01);lamp.rotation.y=Math.PI;body.add(lamp);
+ for(const s of[-1,1]){const lug=new T3.Mesh(new T3.TorusGeometry(.28,.07,10,24),silver);lug.position.set(s*6.55,2.6,0);lug.rotation.y=Math.PI/2;body.add(lug)}
+ // lens
+ const MX=-1.0,MY=-.35,lens=new T3.Group();lens.position.set(MX,MY,-ZB);body.add(lens);
+ const lc=(r,len,z0,mat,rt)=>{const m=new T3.Mesh(new T3.CylinderGeometry(rt||r,r,len,64),mat);m.rotation.x=Math.PI/2;m.position.z=-(z0+len/2);return m};
+ lens.add(lc(2.6,.28,0,silver));lens.add(lc(3.0,1.0,.28,black));const zr=lc(3.12,1.5,1.28,[new T3.MeshStandardMaterial({map:knurl,roughness:.7}),black,black]);lens.add(zr);reg(zr,'zoom');
+ const zl=label('XC 15-45mm  OIS PZ',3.2,.35,{size:30,color:'#d8d8d8'});
+ const front=new T3.Group();lens.add(front);
+ front.add(lc(2.78,2.2,2.2,black));const frr=lc(2.95,.45,3.95,[new T3.MeshStandardMaterial({map:knurl,roughness:.6}),black,black]);front.add(frr);reg(frr,'focus');
+ front.add(lc(2.9,.12,4.4,silver,2.85));
+ const glT=tex(512,512,x=>{let g=x.createRadialGradient(256,256,0,256,256,256);g.addColorStop(0,'#1a2550');g.addColorStop(.5,'#22306a');g.addColorStop(.8,'#3a2a66');g.addColorStop(1,'#0a0b12');x.fillStyle=g;x.fillRect(0,0,512,512);x.globalCompositeOperation='lighter';for(const [cx,cy,r,c] of[[180,170,90,'rgba(150,210,255,.8)'],[330,340,50,'rgba(200,130,255,.7)'],[290,190,26,'rgba(120,255,180,.7)'],[200,330,18,'rgba(255,255,255,.9)'],[170,160,10,'rgba(255,255,255,1)']]){const q=x.createRadialGradient(cx,cy,0,cx,cy,r);q.addColorStop(0,c);q.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=q;x.fillRect(cx-r,cy-r,2*r,2*r)}x.strokeStyle='rgba(255,255,255,.12)';x.lineWidth=3;for(const r of[120,170,215]){x.beginPath();x.arc(256,256,r,0,7);x.stroke()}});
+ const glass=new T3.Mesh(new T3.CircleGeometry(2.45,64),new T3.MeshBasicMaterial({map:glT,toneMapped:false}));glass.position.z=-4.535;glass.rotation.y=Math.PI;front.add(glass);
+ const ringT=tex(512,512,x=>{x.fillStyle='#0b0b0c';x.beginPath();x.arc(256,256,256,0,7);x.fill();x.fillStyle='#000';x.globalCompositeOperation='destination-out';x.beginPath();x.arc(256,256,196,0,7);x.fill();x.globalCompositeOperation='source-over';x.fillStyle='#d6d6d6';x.font='600 30px "Barlow Condensed"';x.textAlign='center';x.textBaseline='middle';
+  const s='FUJINON XC 15-45mm 1:3.5-5.6 OIS PZ  ø52';const st0=-Math.PI*.95;for(let i=0;i<s.length;i++){const a=st0+i*.058;x.save();x.translate(256+226*Math.cos(a),256+226*Math.sin(a));x.rotate(a+Math.PI/2);x.fillText(s[i],0,0);x.restore()}});
+ const rT=new T3.Mesh(new T3.CircleGeometry(2.86,64),new T3.MeshBasicMaterial({map:ringT,transparent:true}));rT.position.z=-4.545;rT.rotation.y=Math.PI;front.add(rT);
+ const inner=new T3.Mesh(new T3.CircleGeometry(.9,48),new T3.MeshStandardMaterial({color:0x1c2a58,metalness:.3,roughness:.1}));inner.visible=false;
+ scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>{if(m.color&&!m.map&&!m._lin&&m.isMeshStandardMaterial){m.color.convertSRGBToLinear();m._lin=1}})});
+ // camera orbit
+ const VIEWS={back:[0,1.4,25],top:[.05,.32,26],front:[Math.PI,1.35,26],lens:[Math.PI-.7,1.15,24],three:[.62,1.05,27]};
+ let th0=.62,ph0=1.05,rad=27,tgt=null;const target=new T3.Vector3(0,.2,-.8);
+ function place(){cam.position.set(target.x+rad*Math.sin(ph0)*Math.sin(th0),target.y+rad*Math.cos(ph0),target.z+rad*Math.sin(ph0)*Math.cos(th0));cam.lookAt(target)}
+ document.querySelectorAll('.views button').forEach(b=>b.onclick=()=>{tgt=VIEWS[b.dataset.v]});
+ sel3D=id=>{const m={shut:'top',ec:'top',power:'top',shutter:'top',fn:'top',fsw:'front',zoom:'lens',focus:'lens'}[id];tgt=VIEWS[m||'back']};
+ const stage=$('stage');function size(){const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?44:30;cam.updateProjectionMatrix()}const ro=new ResizeObserver(size);ro.observe(stage);size();
+ const ray=new T3.Raycaster(),mv=new T3.Vector2();let down=null,drag=false,hover=null;const tip=$('tip');
+ const hit=e=>{const r=cv.getBoundingClientRect();mv.x=(e.clientX-r.left)/r.width*2-1;mv.y=-(e.clientY-r.top)/r.height*2+1;ray.setFromCamera(mv,cam);const h=ray.intersectObjects(picks,false)[0];return h?h.object.userData.ctl:null};
+ function setHover(id,e){if(hover!==id){if(hover&&hl[hover])hl[hover].forEach(m=>[].concat(m.material).forEach(x=>x.emissive&&x.emissive.setHex(0)));hover=id;if(id&&hl[id])hl[id].forEach(m=>[].concat(m.material).forEach(x=>x.emissive&&x.emissive.setHex(0x3a1410)))}
+  cv.style.cursor=id?'pointer':drag?'grabbing':'grab';if(id&&e){const r=stage.getBoundingClientRect(),c=CTL[id];tip.style.display='block';tip.innerHTML=`${esc(c.n)}<small>${esc(ctlValue(id)?'Now: '+ctlValue(id)+' · ':'')}${c.k==='dial'?'click / shift-click / scroll':'click'}</small>`;tip.style.left=Math.min(e.clientX-r.left+14,r.width-250)+'px';tip.style.top=(e.clientY-r.top+14)+'px'}else tip.style.display='none'}
+ cv.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,id:hit(e),b:e.button,sh:e.shiftKey};drag=false;cv.setPointerCapture(e.pointerId);ac()});
+ cv.addEventListener('pointermove',e=>{if(down){const dx=e.clientX-down.x,dy=e.clientY-down.y;if(!drag&&Math.hypot(dx,dy)>6)drag=true;if(drag){th0-=dx*.008;ph0=clamp(ph0-dy*.008,.15,2.9);down.x=e.clientX;down.y=e.clientY;tgt=null;setHover(null)}}else setHover(hit(e),e)});
+ cv.addEventListener('pointerup',e=>{if(down&&!drag&&down.id){onCtl(down.id,down.b===2||down.sh?-1:1)}down=null;drag=false});
+ cv.addEventListener('pointerleave',()=>{if(!down)setHover(null)});
+ cv.addEventListener('contextmenu',e=>e.preventDefault());
+ cv.addEventListener('wheel',e=>{const id=hit(e);if(id&&CTL[id].k==='dial'){e.preventDefault();const now=performance.now();if(now-(cv._w||0)<90)return;cv._w=now;onCtl(id,e.deltaY>0?1:-1)}else if(e.ctrlKey||e.altKey){e.preventDefault();rad=clamp(rad*(1+Math.sign(e.deltaY)*.08),16,60);tgt=null}},{passive:false});
+ const rot={shut:0,ec:0,cmd:0,zoom:0,focus:0,diop:0,fsw:0,pw:0,ext:0,fl:0};let goal={...rot};
+ sync3D=()=>{goal.shut=(Math.PI/2+SHUT.indexOf(st.shut)*shD.userData.step)-shD.userData.aIdx;goal.ec=(Math.PI/2+EC.indexOf(st.ec)*ecD.userData.step)-ecD.userData.aIdx;goal.cmd=cmdAngle;goal.zoom=FOC.indexOf(st.f)*.28;goal.focus=Math.max(0,MF.indexOf(st.mf))*.22;goal.diop=DIOP.indexOf(st.diop)*.6;
+  goal.fsw={S:-.6,C:0,M:.6}[st.fmode];goal.pw=st.power?-.5:.3;goal.ext=st.power?1.0+(st.f-15)/30*.8:0;goal.fl=st.flashUp?1:0};
+ sync3D();Object.assign(rot,goal);
+ const btnIds=['shutter','fn','view','ael','play','q','ae','af','up','down','left','right','ok','disp','drive','flashbtn'];const baseZ={};
+ const objOf={};for(const id of btnIds){const m=hl[id]&&hl[id][0];let o=m;while(o&&o.parent!==body)o=o.parent;if(o){objOf[id]=o;baseZ[id]=o.position.clone()}}
+ let last=performance.now();
+ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;const k=1-Math.exp(-dt*14);
+  for(const key in goal)rot[key]+=(goal[key]-rot[key])*k;
+  shD.rotation.y=rot.shut;ecD.rotation.y=rot.ec;cmd.rotation.y=rot.cmd;zr.rotation.y=rot.zoom;frr.rotation.y=rot.focus;dio.rotation.x=rot.diop;fs.rotation.z=rot.fsw;pw.rotation.y=rot.pw;front.position.z=-rot.ext;
+  flash.rotation.x=rot.fl*.5;flash.position.y=YT+rot.fl*.7;fw.material.emissive.setHex(0);
+  for(const id of btnIds){const o=objOf[id];if(!o)continue;const p=pressT[id]||0;if(p>0)pressT[id]=Math.max(0,p-dt*6);const d=Math.sin(Math.min(1,p)*Math.PI)*.08;
+   if(id==='shutter'||id==='fn')o.position.y=baseZ[id].y-d;else o.position.z=baseZ[id].z-d}
+  lampMat.emissive.setHex(lampBlink&&(now%600<300)?0xff7a20:0);evfMat.emissive.setHex(evfOn?0x0a1220:0);
+  if(tgt){th0+=(tgt[0]-th0)*k*.6;ph0+=(tgt[1]-ph0)*k*.6;rad+=(tgt[2]-rad)*k*.6;if(Math.abs(tgt[0]-th0)<.002&&Math.abs(tgt[1]-ph0)<.002)tgt=null}
+  place();R.render(scene,cam);requestAnimationFrame(loop)}
+ requestAnimationFrame(loop);$('load').style.display='none'}
+
+/* ================= chat ================= */
+let sample=null;const msgs=[];
+const SUGG=['What happens if I raise the ISO?','My viewfinder is black. How do I fix it?','RAW or JPEG for my trip?','Best settings for night street photos?','Explain aperture like I am a beginner','How do I get a blurry background?'];
+$('sugg').innerHTML=SUGG.map(s=>`<button class="chip">${esc(s)}</button>`).join('');
+$('sugg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)ask(b.textContent)});
+function openChat(q){$('chat').classList.add('open');if(!sample){addMsg('a','The assistant is not available in this view of the page.');return}if(q)ask(q);else $('q').focus()}
+$('askbtn').onclick=()=>{const o=$('chat').classList.toggle('open');if(o)$('q').focus()};$('chatclose').onclick=()=>$('chat').classList.remove('open');
+$('chatform').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(q){$('q').value='';ask(q)}});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('chatform').requestSubmit()}});
+function md(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#+\s*(.+)$/gm,'<b>$1</b>').replace(/\n/g,'<br>')}
+function addMsg(r,t){const d=document.createElement('div');d.className='m '+r;d.innerHTML=md(t);$('msgs').appendChild(d);$('msgs').scrollTop=1e9;return d}
+function context(){const ex=ui.lastEx||{};return [
+ `Power: ${st.power?'ON':'OFF'}${ui.asleep?' (asleep: auto power off)':''}`,`Looking at: ${st.look==='EVF'?'viewfinder':'back screen'}; VIEW MODE: ${fmt('view',st.view)}; eye sensor covered: ${st.block}; diopter: ${st.diop}; EVF/LCD brightness: ${st.bri}`,
+ `Exposure mode: ${ex.mode} (shutter dial ${st.shut}, aperture setting ${st.ap}); result: ${ex.t?fmtT(ex.t):'?'} at f/${ex.N?Math.round(ex.N*10)/10:'?'}, ISO ${ex.iso||'?'}${st.iso==='AUTO'?' (AUTO, max '+st.isoMax+')':''}; exposure compensation ${ecTxt(st.ec)}; meter reading vs exposure: ${ex.ind!==undefined?ex.ind.toFixed(1):'?'} stops`,
+ `Lens: ${st.f} mm (≈${Math.round(st.f*1.5)} mm FF), max aperture here f/${maxAp(st.f)}; IS: ${st.is}; focus mode ${st.fmode}${st.fmode==='M'?' at '+fmtF(st.mf):''}; AF mode ${st.afmode}; macro ${st.macro?'ON':'OFF'}; focus distance ${fmtF(ui.focusD)}${ui.afFail?' (AF failed)':''}`,
+ `Metering ${st.meter}; AE-L ${st.ael}; flash ${st.flashUp?'UP, mode '+st.flash:'down'}; drive ${st.drive}; self-timer ${st.timer}`,
+ `Film simulation ${st.film}; WB ${st.wb}${st.wb==='K'?' '+st.wbk+'K':''}; DR ${st.dr}; quality ${st.q}; size ${st.size}; highlight ${st.ht}, shadow ${st.sh}, color ${st.col}, sharpness ${st.shp}, NR ${st.nr}; preview exposure in M: ${st.prevM?'ON':'OFF'}; display ${st.disp}; grid ${st.grid}`,
+ `Scene: ${TIMES[st.time].n} on Avenida Paulista; tripod: ${st.tripod}; photos taken: ${ui.shots.length}`].join('\n')}
+const INSTR='You are a patient photography teacher built into an interactive trainer for the Fujifilm X-E1 camera with the Fujinon XC 15-45mm f/3.5-5.6 OIS PZ power-zoom lens. The learner is a beginner who wants to take good photos on their travels. Answer in plain language, briefly (under about 150 words unless asked for more), and practically: name the exact X-E1 button, dial or menu item to use. Relate the answer to the current trainer settings below when useful, and suggest something to try in the trainer, which simulates a street scene on Avenida Paulista in São Paulo. If you are not sure about an X-E1-specific detail, say so and suggest checking the manual. Reply in the language the learner writes in. Use plain text, with **bold** for button names at most.';
+let busy=false;
+async function ask(q){if(busy)return;$('chat').classList.add('open');if(!sample){addMsg('a','The assistant is not available in this view of the page.');return}
+ busy=true;addMsg('u',q);msgs.push({role:'user',content:q});const el=addMsg('a','Thinking…');
+ const input=msgs.map((m,i)=>i===msgs.length-1?{role:'user',content:INSTR+'\n\nCurrent trainer state:\n'+context()+'\n\nQuestion: '+m.content}:m);
+ try{const r=await sample(input,{cache:false,modelTier:'default',onText:({text})=>{el.innerHTML=md(text);$('msgs').scrollTop=1e9}});el.innerHTML=md(r.text);msgs.push({role:'assistant',content:r.text})}
+ catch(e){msgs.pop();el.textContent=e&&e.code==='rate_limited'?'Too many questions in a short time. Wait a minute and try again.':e&&e.code==='not_granted'?'The assistant needs your permission to answer. Allow it and ask again.':'Something went wrong: '+((e&&e.message)||e)}
+ busy=false;$('msgs').scrollTop=1e9}
+(async()=>{try{sample=await window.claude?.use?.('sample')}catch(e){sample=null}if(sample)$('askbtn').style.display='inline-flex'})();
+
+/* ================= boot ================= */
+function start(data){if(data&&data.st){for(const k in DEF)if(k in data.st)st[k]=data.st[k];if(st.mf===null)st.mf=Infinity;validate()}
+ doAF(true);refresh();drawStrip();
+ const go=()=>{try{init3D()}catch(e){console.error(e);$('load').textContent='The 3D model could not start here. Use the controls list below.'}sync3D();refresh()};
+ Promise.race([document.fonts?document.fonts.ready:Promise.resolve(),new Promise(r=>setTimeout(r,1500))]).then(go)}
+window.claude?.hot?.snapshot?.(()=>({st:{...st,mf:st.mf===Infinity?null:st.mf}}));
+if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
